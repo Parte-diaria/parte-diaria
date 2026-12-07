@@ -1,11 +1,11 @@
 {
-  "name": "Parte Diária – Grande Sertão",
+  "name": "Parte Diária – GSTE",
   "short_name": "Parte Diária",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ECEFEA",
-  "theme_color": "#0E6A5A",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "lang": "pt-BR",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
