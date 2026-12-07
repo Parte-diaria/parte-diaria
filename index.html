@@ -121,6 +121,15 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 
 
+.usuario-linha{margin:-4px 0 10px;font-size:.88rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.usuario-linha b{color:var(--ink)}
+.usuario-linha button{border:0;background:none;color:var(--primary);font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;text-decoration:underline}
+.usuario-achado{min-height:1.3em;margin:8px 0 0;font-weight:600;color:var(--primary)}
+.usuario-achado.nao{color:var(--danger)}
+#blocoUsuario{border:2px solid var(--brand)}
+
+[hidden]{display:none!important}
+
 select{font:inherit;font-size:16px}
 optgroup{font-weight:700}
 </style>
@@ -141,8 +150,18 @@ optgroup{font-weight:700}
   <p class="net" id="net" role="status" hidden></p>
   <p class="status-line" id="editing"></p>
 
+  <section class="block" id="blocoUsuario" hidden>
+    <h2>Quem está usando este celular?</h2>
+    <p class="empty" style="margin-top:0">Informe a sua matrícula uma vez. Ela vai junto em todas as partes enviadas deste celular.</p>
+    <label class="f">Sua matrícula<input type="text" id="usuarioReg" inputmode="numeric" autocomplete="off"></label>
+    <p class="usuario-achado" id="usuarioAchado"></p>
+    <label class="f" id="usuarioNomeLbl" hidden>Seu nome<input type="text" id="usuarioNome" autocomplete="off"></label>
+    <button type="button" class="btn primary" id="usuarioOk" style="width:100%;margin-top:10px">Confirmar</button>
+  </section>
+
   <section class="block">
     <h2>Identificação</h2>
+    <p class="usuario-linha" id="usuarioLinha"></p>
     <div class="grid">
       <label class="f">Data<input type="date" id="data" required></label>
       <label class="f">Nº controle<input type="text" id="controle" inputmode="numeric"></label>
@@ -524,8 +543,8 @@ if (typeof module !== "undefined") module.exports = PDFParte;
 /* ======== CONFIGURAÇÃO ========
    Cole o endereço do app da Web do Apps Script (termina em /exec)
    e a mesma CHAVE que está no script da planilha. */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNgJAbGP4rqzbnYTYzVAYV77j2JjRz394Wi6va7mIHl_bI89SgTrGTLw5RRE5rxCa6KA/exec";
-const CHAVE = "88415620";
+const SCRIPT_URL = "COLE_AQUI_O_ENDERECO_DO_SCRIPT";
+const CHAVE = "troque-esta-chave";
 /* ============================== */
 
 const ATIVIDADES = [
@@ -579,7 +598,7 @@ const SUGESTAO = {
 };
 const SEGS = { climaManha: ["Sol", "Nublado", "Chuva"], climaTarde: ["Sol", "Nublado", "Chuva"], acesso: ["Bom", "Regular", "Mal"] };
 const STATUS = ["Presente", "Falta", "Atestado", "Folga"];
-const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade";
+const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade", K_USUARIO = "pd2.usuario", K_APARELHO = "pd2.aparelho";
 const LOCAL = !/^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
 
 const $ = id => document.getElementById(id);
@@ -612,7 +631,7 @@ async function baixarEfetivo(manual) {
     const r = await comPrazo(fetch(SCRIPT_URL + "?acao=efetivo&chave=" + encodeURIComponent(CHAVE)), 30000);
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || "falha");
-    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [] };
+    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [] };
     gravar(K_EFETIVO, efetivo); renderEfetivo();
     if (manual) toast(`Efetivo atualizado: ${efetivo.encarregados.length} encarregados`);
   } catch (e) { if (manual) toast(e.message === "chave" ? "Chave errada no app. Avise o responsável." : "Não foi possível atualizar o efetivo agora."); }
@@ -630,8 +649,55 @@ function renderEfetivo() {
   $("efetivoInfo").textContent = temLista
     ? `Efetivo de ${efetivo.atualizado ? agoraBr(efetivo.atualizado) : "data desconhecida"}, guardado neste aparelho.`
     : (LOCAL ? "Envio não configurado: digite o nome do encarregado." : "Abra o app com internet e toque em Atualizar efetivo para carregar os encarregados e as equipes.");
-  $("listaPessoas").innerHTML = lista.flatMap(e => [e, ...(e.m || [])]).filter((p, i, a) => a.findIndex(q => q.r === p.r) === i)
-    .map(p => `<option value="${esc(p.n)} - ${esc(p.r)}">`).join("");
+  $("listaPessoas").innerHTML = todasPessoas().map(p => `<option value="${esc(p.n)} - ${esc(p.r)}">`).join("");
+  renderUsuario();
+}
+function todasPessoas() {
+  const l = [...((efetivo && efetivo.pessoas) || []), ...encarregados().flatMap(e => [e, ...(e.m || [])])];
+  return l.filter((p, i, a) => a.findIndex(q => String(q.r) === String(p.r)) === i);
+}
+function acharPessoa(reg) { reg = String(reg || "").trim().replace(/^0+/, ""); return reg ? todasPessoas().find(p => String(p.r).replace(/^0+/, "") === reg) : null; }
+
+/* ---------- quem está usando o celular ---------- */
+let usuario = ler(K_USUARIO, null);
+const aparelho = (function () {
+  let a = ler(K_APARELHO, null);
+  if (!a) { a = Math.random().toString(36).slice(2, 6).toUpperCase() + Date.now().toString(36).slice(-3).toUpperCase(); gravar(K_APARELHO, a); }
+  return a;
+})();
+function renderUsuario() {
+  const sem = !usuario;
+  $("blocoUsuario").hidden = !sem;
+  $("usuarioLinha").innerHTML = sem ? "" :
+    `Preenchendo como <b>${esc(usuario.nome)}</b> (${esc(usuario.reg)}) · aparelho ${esc(aparelho)} <button type="button" id="trocarUsuario">Trocar</button>`;
+  const t = $("trocarUsuario");
+  if (t) t.onclick = () => { if (confirm("Trocar a pessoa que usa este celular?")) { usuario = null; try { localStorage.removeItem(K_USUARIO); } catch (e) { } renderUsuario(); window.scrollTo(0, 0); } };
+}
+function checarMatricula() {
+  const reg = $("usuarioReg").value.trim(), p = acharPessoa(reg), el = $("usuarioAchado");
+  const semEfetivo = todasPessoas().length === 0;
+  $("usuarioNomeLbl").hidden = !(reg && !p && semEfetivo);
+  el.className = "usuario-achado" + (reg && !p && !semEfetivo ? " nao" : "");
+  el.textContent = !reg ? "" : p ? `${p.n} · ${p.f || ""}` : semEfetivo ? "Efetivo ainda não carregado: digite o seu nome." : "Matrícula não encontrada no efetivo.";
+  return p;
+}
+$("usuarioReg").addEventListener("input", checarMatricula);
+$("usuarioOk").addEventListener("click", () => {
+  const reg = $("usuarioReg").value.trim(), p = checarMatricula();
+  const semEfetivo = todasPessoas().length === 0;
+  if (!reg) { toast("Digite a sua matrícula"); return; }
+  if (!p && !semEfetivo) { toast("Matrícula não encontrada. Confira o número ou toque em Atualizar efetivo."); return; }
+  const nome = p ? p.n : $("usuarioNome").value.trim().toUpperCase();
+  if (!nome) { toast("Digite o seu nome"); return; }
+  usuario = { reg: p ? String(p.r) : reg, nome, funcao: p ? (p.f || "") : "" };
+  gravar(K_USUARIO, usuario);
+  const enc = acharEnc(usuario.reg);
+  if (enc && !state.responsavelReg) { aplicarEncarregado(enc); salvarRascunho(); renderForm(); }
+  renderUsuario(); toast("Pronto, " + nome.split(" ")[0] + "!");
+});
+function rodapePdf(rec, acao) {
+  const quem = rec.preenchidoPor ? `Preenchido por ${rec.preenchidoPor.nome} (${rec.preenchidoPor.reg})` : "";
+  return [quem, rec.aparelho ? "aparelho " + rec.aparelho : "", acao + " " + agoraBr()].filter(Boolean).join(" · ");
 }
 
 /* ---------- estado do formulário ---------- */
@@ -789,7 +855,7 @@ function nomePdf(rec) { return `Parte diaria ${rec.data || ""} ${String(rec.resp
 $("pdfBtn").addEventListener("click", () => {
   if (!validar(true)) return;
   try {
-    const bin = PDFParte.gerar(recPdf(state), { rodape: "Visualização gerada no app em " + agoraBr() });
+    const bin = PDFParte.gerar(recPdf(Object.assign({}, state, { preenchidoPor: usuario, aparelho })), { rodape: rodapePdf(Object.assign({}, state, { preenchidoPor: usuario, aparelho }), "visualização gerada em") });
     const url = URL.createObjectURL(PDFParte.blob(bin));
     const a = document.createElement("a"); a.href = url; a.download = nomePdf(state); document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 5000);
@@ -822,7 +888,7 @@ async function sincronizar() {
     for (const [id, item] of Object.entries(lerFila())) {
       if (item.enviada) continue;
       try {
-        const pdf = PDFParte.base64(PDFParte.gerar(recPdf(item.rec), { rodape: "Enviada pelo app em " + agoraBr() }));
+        const pdf = PDFParte.base64(PDFParte.gerar(recPdf(item.rec), { rodape: rodapePdf(item.rec, "enviada em") }));
         const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ chave: CHAVE, id, rec: item.rec, pdf }) }), 90000);
         let resp = null; try { resp = await r.json(); } catch (_) { }
         if (!resp || !resp.ok) throw new Error((resp && resp.erro) || "falha");
@@ -838,6 +904,7 @@ async function sincronizar() {
   return n;
 }
 function validar(soPdf) {
+  if (!soPdf && !usuario) { toast("Antes, informe a sua matrícula no topo"); window.scrollTo(0, 0); return false; }
   if (!state.data) { toast("Preencha a data"); $("data").focus(); return false; }
   if (!state.responsavel.trim()) { toast("Escolha o encarregado"); return false; }
   if (!soPdf && !state.atividade) { toast("Escolha a atividade"); $("atividade").focus(); return false; }
@@ -847,7 +914,7 @@ function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg ||
 $("saveBtn").addEventListener("click", async () => {
   if (!validar()) return;
   const id = editingId || idParte(state);
-  const rec = JSON.parse(JSON.stringify({ ...state, atualizadoEm: new Date().toISOString() }));
+  const rec = JSON.parse(JSON.stringify({ ...state, preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
   const f = lerFila(); f[id] = { rec, enviada: false };
   if (!gravarFila(f)) { toast("Não foi possível guardar no celular. Libere espaço e tente de novo."); return; }
   editingId = id; salvarRascunho(); renderForm(); renderFila();
@@ -879,7 +946,7 @@ $("filaList").addEventListener("click", e => {
   const b = e.target.closest("[data-fopen],[data-fdup]"); if (!b) return;
   const id = b.dataset.fopen || b.dataset.fdup, i = lerFila()[id]; if (!i) return;
   if (b.dataset.fdup) { state = blank(i.rec); editingId = null; toast("Nova parte diária com a mesma equipe e veículos"); }
-  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); delete state.atualizadoEm; editingId = id; }
+  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho"].forEach(k => delete state[k]); editingId = id; }
   salvarRascunho(); renderForm(); mostrarAba(false);
 });
 
