@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E6A5A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Parte Diária – Grande Sertão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ECEFEA; --surface:#FFFFFF; --ink:#1C2A2D; --muted:#5D6B6B; --line:#CBD2CA;
+  --primary:#0E6A5A; --primary-ink:#FFFFFF; --signal:#E9A10F; --signal-ink:#1C2A2D;
+  --danger:#B3261E; --soft:#E2EAE4;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121A1B; --surface:#1B2527; --ink:#E6ECE8; --muted:#9AA8A6; --line:#2F3C3E;
+    --primary:#3FB39C; --primary-ink:#0D1A18; --signal:#F2B33A; --signal-ink:#1A1405;
+    --danger:#F2867D; --soft:#22302F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121A1B; --surface:#1B2527; --ink:#E6ECE8; --muted:#9AA8A6; --line:#2F3C3E;
+  --primary:#3FB39C; --primary-ink:#0D1A18; --signal:#F2B33A; --signal-ink:#1A1405;
+  --danger:#F2867D; --soft:#22302F; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 70px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--primary)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--primary);color:var(--primary-ink);padding:10px 16px 12px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto}
+.brand{font-family:"Barlow Condensed","Barlow",sans-serif;font-size:1.35rem;font-weight:700;line-height:1.1;margin:0}
+.brand small{display:block;font-family:"Barlow",sans-serif;font-weight:500;font-size:.8rem;opacity:.85}
+.tabs{display:flex;gap:4px;background:rgba(0,0,0,.18);border-radius:999px;padding:3px}
+.tabs button{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;font-size:.9rem;padding:6px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:14px 14px 120px}
+section.block{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+section.block > h2{font-family:"Barlow Condensed","Barlow",sans-serif;font-size:1.2rem;font-weight:700;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+section.block > h2 .count{font-family:"Barlow",sans-serif;font-size:.85rem;font-weight:500;color:var(--muted)}
+.fixed-info{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:.92rem;margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+.fixed-info span{color:var(--muted);display:block;font-size:.78rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 11px;width:100%;min-width:0}
+textarea{min-height:120px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--signal);outline-offset:1px}
+.checks{display:flex;flex-direction:column;gap:6px}
+.check{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--bg)}
+.check input{width:20px;height:20px;accent-color:var(--primary);flex:none}
+.check:has(input:checked){border-color:var(--primary);background:var(--soft);font-weight:600}
+.seg-group{margin-bottom:10px}
+.seg-group > div.lbl{font-size:.85rem;color:var(--muted);font-weight:500;margin-bottom:5px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.95rem;padding:10px 4px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);font-weight:600}
+.person{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+.person.out{opacity:.72}
+.p-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.p-name{font-weight:600;line-height:1.2}
+.p-meta{font-size:.8rem;color:var(--muted)}
+.status{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.status button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;padding:6px 10px;border-radius:999px;cursor:pointer}
+.status button[aria-pressed="true"][data-s="Presente"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.status button[aria-pressed="true"]:not([data-s="Presente"]){background:var(--signal);border-color:var(--signal);color:var(--signal-ink)}
+.p-obs{margin-top:8px}
+.p-obs input{padding:8px 10px;font-size:15px}
+.icon-btn{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;cursor:pointer;padding:4px 6px;border-radius:6px}
+.icon-btn:hover{color:var(--danger)}
+.add{display:block;width:100%;border:1px dashed var(--primary);background:transparent;color:var(--primary);font:inherit;font-weight:600;padding:10px;border-radius:10px;cursor:pointer;margin-top:4px}
+.add-form{display:none;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.add-form.open{display:grid}
+.vehicle{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--bg)}
+.vehicle .full{grid-column:1/-1}
+.vehicle .v-top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted);font-weight:600}
+.empty{color:var(--muted);font-size:.92rem;margin:4px 0 8px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar-in{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.btn{border:0;font:inherit;font-weight:700;border-radius:12px;padding:12px 16px;cursor:pointer}
+.btn.primary{background:var(--primary);color:var(--primary-ink);flex:1}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.status-line{font-size:.82rem;color:var(--muted);text-align:center;margin:-4px 0 10px;min-height:1.2em}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:.92rem;transition:opacity .2s,transform .2s;z-index:20;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.hist-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+.hist-item strong{font-family:"Barlow Condensed","Barlow",sans-serif;font-size:1.15rem}
+.hist-item .p-meta{margin-top:2px}
+.hist-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hist-actions .btn{padding:8px 12px;font-size:.88rem;border-radius:10px}
+.summary{display:flex;gap:14px;font-size:.88rem;color:var(--muted);margin-bottom:10px;flex-wrap:wrap}
+.summary b{color:var(--ink)}
+.net{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:.9rem;font-weight:600;display:flex;gap:8px;align-items:center}
+.net[hidden]{display:none}
+.net::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;background:currentColor}
+.net.off{background:var(--signal);color:var(--signal-ink)}
+.net.wait{background:var(--soft);color:var(--ink)}
+.chip{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:999px;margin-top:4px}
+.chip.pend{background:var(--signal);color:var(--signal-ink)}
+.chip.env{background:var(--soft);color:var(--primary)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filtros button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;cursor:pointer}
+.filtros button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+
+select{font:inherit;font-size:16px}
+optgroup{font-weight:700}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <h1 class="brand">Parte Diária<small id="subtitulo">Grande Sertão</small></h1>
+    <div class="tabs" role="group" aria-label="Seções">
+      <button type="button" id="tabForm" aria-pressed="true">Preencher</button>
+      <button type="button" id="tabHist" aria-pressed="false">Enviadas</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<div id="viewForm">
+  <p class="net" id="net" role="status" hidden></p>
+  <p class="status-line" id="editing"></p>
+
+  <section class="block">
+    <h2>Identificação</h2>
+    <div class="grid">
+      <label class="f">Data<input type="date" id="data" required></label>
+      <label class="f">Nº controle<input type="text" id="controle" inputmode="numeric"></label>
+    </div>
+    <label class="f" style="margin-top:10px">Encarregado
+      <select id="responsavelSel"><option value="">Escolha o encarregado</option></select>
+      <input type="text" id="responsavelTxt" placeholder="Nome do encarregado" hidden>
+    </label>
+    <div class="fixed-info" id="infoEquipe" style="margin:10px 0 0;padding:0;border:0" hidden>
+      <div><span>Equipe</span><b id="infoEq"></b></div>
+      <div><span>Canteiro</span><b id="infoCant"></b></div>
+    </div>
+    <p class="empty" id="efetivoInfo" style="margin-top:10px"></p>
+    <button type="button" class="add" id="atualizarEfetivo">Atualizar efetivo</button>
+  </section>
+
+  <section class="block">
+    <h2>Atividade</h2>
+    <label class="f">Atividade
+      <select id="atividade"><option value="">Escolha a atividade</option></select>
+    </label>
+    <div class="checks" id="opcoes" style="margin-top:10px"></div>
+    <label class="f" style="margin-top:10px">Outra descrição<input type="text" id="outraAtv" placeholder="Deixe em branco se não houver"></label>
+  </section>
+
+  <section class="block">
+    <h2>Horários</h2>
+    <div class="grid">
+      <label class="f">Chegada ao piquete<input type="time" id="hChegPiq"></label>
+      <label class="f">Saída do piquete<input type="time" id="hSaiPiq"></label>
+      <label class="f">Chegada ao canteiro<input type="time" id="hChegCant"></label>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Condições</h2>
+    <div class="seg-group"><div class="lbl">Clima de manhã</div><div class="seg" data-field="climaManha"></div></div>
+    <div class="seg-group"><div class="lbl">Clima à tarde</div><div class="seg" data-field="climaTarde"></div></div>
+    <div class="seg-group" style="margin-bottom:0"><div class="lbl">Condição do acesso</div><div class="seg" data-field="acesso"></div></div>
+  </section>
+
+  <section class="block">
+    <h2>Tempo no DDS</h2>
+    <div class="grid">
+      <label class="f">Segurança (min)<input type="number" min="0" inputmode="numeric" id="ddsSeg"></label>
+      <label class="f">Meio ambiente (min)<input type="number" min="0" inputmode="numeric" id="ddsMA"></label>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Equipe <span class="count" id="equipeCount"></span></h2>
+    <div id="equipe"></div>
+    <button type="button" class="add" id="addPessoaBtn">Adicionar pessoa</button>
+    <div class="add-form" id="addPessoaForm">
+      <input type="text" id="buscaPessoa" list="listaPessoas" placeholder="Nome ou matrícula">
+      <datalist id="listaPessoas"></datalist>
+      <div class="grid">
+        <input type="text" id="novoReg" placeholder="Matrícula" inputmode="numeric">
+        <input type="text" id="novaFuncao" placeholder="Função">
+      </div>
+      <button type="button" class="btn primary" id="confirmPessoa">Adicionar à equipe</button>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Veículos e equipamentos</h2>
+    <div id="veiculos"></div>
+    <button type="button" class="add" id="addVeiculo">Adicionar veículo ou equipamento</button>
+  </section>
+
+  <section class="block">
+    <h2>Produção do dia</h2>
+    <label class="f">O que foi executado, com local e quantidade<textarea id="producao" placeholder="Ex.: Ancoragem em rocha na torre 45/2, 12 furos"></textarea></label>
+  </section>
+</div>
+
+<div id="viewHist" hidden>
+  <section class="block">
+    <h2>Neste aparelho</h2>
+    <p class="empty" id="filaInfo"></p>
+    <div id="filaList"></div>
+  </section>
+</div>
+</main>
+
+<div class="bar" id="bar">
+  <div class="bar-in">
+    <button type="button" class="btn ghost" id="novoBtn">Nova</button>
+    <button type="button" class="btn ghost" id="pdfBtn">Ver PDF</button>
+    <button type="button" class="btn primary" id="saveBtn">Salvar parte diária</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- PDF da parte diária no modelo da folha (sem bibliotecas) ---------- */
+const PDFParte = (function () {
+  const LARG={r:[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,556,222,556,333,1000,556,556,333,1000,667,333,1000,556,611,556,556,222,222,333,333,350,556,1000,333,1000,500,333,944,556,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],b:[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,611,278,556,500,1000,556,556,333,1000,667,333,1000,611,611,611,611,278,278,500,500,350,556,1000,333,1000,556,333,944,611,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556]};
+  const K = 72 / 25.4, PH = 297;
+  const ESP = { "€": 0x80, "…": 0x85, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97 };
+  function cod(ch) {
+    const c = ch.charCodeAt(0);
+    if (c >= 32 && c < 127) return c;
+    if (c >= 0xa0 && c <= 0xff) return c;
+    if (ESP[ch]) return ESP[ch];
+    if (c === 9 || c === 10 || c === 13) return 32;
+    return 63;
+  }
+  function largura(s, size, bold) {
+    const t = bold ? LARG.b : LARG.r; let w = 0;
+    for (const ch of String(s)) w += t[cod(ch) - 32] || 556;
+    return w * size / 1000 / K; // mm
+  }
+  function lit(s) {
+    let o = "(";
+    for (const ch of String(s)) {
+      const c = cod(ch);
+      if (c === 40 || c === 41 || c === 92) o += "\\" + String.fromCharCode(c);
+      else if (c > 126) o += "\\" + c.toString(8).padStart(3, "0");
+      else o += String.fromCharCode(c);
+    }
+    return o + ")";
+  }
+  const n = v => (Math.round(v * 100) / 100).toString();
+  function rgb(h) { h = h.replace("#", ""); return [0, 2, 4].map(i => n(parseInt(h.substr(i, 2), 16) / 255)).join(" "); }
+
+  function Doc() { this.pags = []; this.c = null; }
+  Doc.prototype.pagina = function () { this.c = []; this.pags.push(this.c); };
+  Doc.prototype.op = function (s) { this.c.push(s); };
+  Doc.prototype.lw = function (w) { this.op(n(w * K) + " w"); };
+  Doc.prototype.rect = function (x, y, w, h, o) {
+    o = o || {};
+    this.op("q"); this.lw(o.lw || 0.2);
+    if (o.fill) this.op(rgb(o.fill) + " rg");
+    this.op(n(x * K) + " " + n((PH - y - h) * K) + " " + n(w * K) + " " + n(h * K) + " re " + (o.fill ? (o.semBorda ? "f" : "B") : "S"));
+    this.op("Q");
+  };
+  Doc.prototype.linha = function (x1, y1, x2, y2, lw, cor) {
+    this.op("q"); this.lw(lw || 0.2); if (cor) this.op(rgb(cor) + " RG");
+    this.op(n(x1 * K) + " " + n((PH - y1) * K) + " m " + n(x2 * K) + " " + n((PH - y2) * K) + " l S Q");
+  };
+  Doc.prototype.elipse = function (cx, cy, rx, ry, cheia) {
+    const k = 0.5523, X = v => n(v * K), Y = v => n((PH - v) * K);
+    this.op("q"); this.lw(0.2);
+    this.op(X(cx + rx) + " " + Y(cy) + " m " +
+      X(cx + rx) + " " + Y(cy - ry * k) + " " + X(cx + rx * k) + " " + Y(cy - ry) + " " + X(cx) + " " + Y(cy - ry) + " c " +
+      X(cx - rx * k) + " " + Y(cy - ry) + " " + X(cx - rx) + " " + Y(cy - ry * k) + " " + X(cx - rx) + " " + Y(cy) + " c " +
+      X(cx - rx) + " " + Y(cy + ry * k) + " " + X(cx - rx * k) + " " + Y(cy + ry) + " " + X(cx) + " " + Y(cy + ry) + " c " +
+      X(cx + rx * k) + " " + Y(cy + ry) + " " + X(cx + rx) + " " + Y(cy + ry * k) + " " + X(cx + rx) + " " + Y(cy) + " c " + (cheia ? "B" : "S"));
+    this.op("Q");
+  };
+  // texto com y = linha de base (mm). align: l | c | r ; maxW encolhe e corta
+  Doc.prototype.texto = function (s, x, y, o) {
+    o = o || {}; s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); if (!s) return;
+    let size = o.size || 6; const bold = !!o.bold, min = o.min || Math.min(size, 4.5);
+    if (o.maxW) {
+      while (largura(s, size, bold) > o.maxW && size > min) size = Math.max(min, size - 0.25);
+      if (largura(s, size, bold) > o.maxW) { while (s.length > 1 && largura(s + "…", size, bold) > o.maxW) s = s.slice(0, -1); s += "…"; }
+    }
+    const w = largura(s, size, bold);
+    const x0 = o.align === "c" ? x - w / 2 : o.align === "r" ? x - w : x;
+    this.op("q BT /" + (bold ? "F2" : "F1") + " " + n(size) + " Tf " + (o.cor ? rgb(o.cor) : "0 0 0") + " rg " +
+      n(x0 * K) + " " + n((PH - y) * K) + " Td " + lit(s) + " Tj ET Q");
+  };
+  Doc.prototype.quebrar = function (s, maxW, size, bold) {
+    const linhas = [];
+    String(s || "").split(/\n/).forEach(par => {
+      let atual = "";
+      par.split(/\s+/).filter(Boolean).forEach(p => {
+        const t = atual ? atual + " " + p : p;
+        if (largura(t, size, bold) <= maxW) atual = t; else { if (atual) linhas.push(atual); atual = p; }
+      });
+      linhas.push(atual);
+    });
+    while (linhas.length && !linhas[linhas.length - 1]) linhas.pop();
+    return linhas;
+  };
+  Doc.prototype.saida = function () {
+    let s = "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"; const offs = []; const obj = (i, c) => { offs[i] = s.length; s += i + " 0 obj\n" + c + "\nendobj\n"; };
+    const np = this.pags.length, kids = [];
+    for (let i = 0; i < np; i++) kids.push((5 + i * 2) + " 0 R");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + np + " >>");
+    obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    this.pags.forEach((ops, i) => {
+      const conteudo = ops.join("\n");
+      obj(5 + i * 2, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + i * 2) + " 0 R >>");
+      obj(6 + i * 2, "<< /Length " + conteudo.length + " >>\nstream\n" + conteudo + "\nendstream");
+    });
+    const total = 5 + np * 2, xref = s.length;
+    s += "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (let i = 1; i < total; i++) s += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+    s += "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+    return s; // string binária (1 caractere = 1 byte)
+  };
+
+  /* ---------------- layout da folha ---------------- */
+  const CINZA = "#E6E6E6", M = 5, W = 200;
+  function dataBr(iso) { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + " / " + p[1] + " / " + p[0] : "____ / ____ / ______"; }
+
+  function gerar(r, cfg) {
+    cfg = cfg || {};
+    const d = new Doc(); d.pagina();
+    const ROWS_EQ = 37, ROWS_VE = 9;
+    const equipe = (r.equipe || []).slice(), veic = (r.veiculos || []).filter(v => v.descricao || v.placa);
+
+    // cabeçalho
+    let y = 4; const hc = 9, cols = [70, 43, 45, 42];
+    let x = M; cols.forEach(w => { d.rect(x, y, w, hc); x += w; });
+    d.texto(cfg.empresa || "Grande Sertão Transmissora", M + 35, y + 5.8, { size: 9, bold: true, align: "c", maxW: 66 });
+    d.texto("PARTE DIÁRIA", M + 70 + 21.5, y + 5.8, { size: 8.5, align: "c" });
+    d.texto(r.lt || cfg.lt || "Grande Sertão LT 500 kV", M + 113 + 22.5, y + 5.8, { size: 8, bold: true, align: "c", maxW: 42 });
+    d.texto("Nº CONTROLE: " + (r.controle || "________"), M + 158 + 2, y + 5.6, { size: 6.5, maxW: 39 });
+    y += hc;
+
+    // atividade e canteiro
+    d.rect(M, y, W, 4.5);
+    d.texto("Atividade:", M + 40, y + 3.2, { size: 6.5, bold: true, align: "r" });
+    d.texto(r.atividade || "", M + 41, y + 3.2, { size: 6.5, bold: true, maxW: 98 });
+    d.texto("Canteiro:", M + 150, y + 3.2, { size: 6.5, bold: true, align: "r" });
+    d.texto(r.canteiro || "", M + 151, y + 3.2, { size: 6.5, bold: true, maxW: 48 });
+    y += 4.5;
+
+    // bloco principal
+    const hb = 36, xl = M, wl = 61, xa = M + 61, wa = 10, xd = M + 71, wd = 70, xr = M + 141, wr = 59;
+    d.rect(xl, y, wl, hb); d.rect(xa, y, wa, hb); d.rect(xd, y, wd, hb); d.rect(xr, y, wr, hb);
+    // esquerda
+    d.texto("RESPONSÁVEL", xl + 1, y + 2.6, { size: 6 });
+    const nomeL = d.quebrar(r.responsavel || "", wl - 4, 7, true).slice(0, 2);
+    nomeL.forEach((t, i) => d.texto(t, xl + wl / 2, y + 7 + i * 3, { size: 7, bold: true, align: "c", cor: "#D0021B", maxW: wl - 3 }));
+    d.texto(dataBr(r.data), xl + wl / 2, y + 14.6, { size: 7.5, bold: true, align: "c" });
+    d.linha(xl, y + 17, xl + wl, y + 17);
+    d.texto("HORA CHEGADA AO PIQUETE", xl + 1, y + 19.6, { size: 6 });
+    d.texto(r.hChegPiq || "", xl + wl / 2, y + 24.4, { size: 8, bold: true, align: "c" });
+    d.linha(xl, y + 26.5, xl + wl, y + 26.5);
+    d.texto("HORA SAÍDA DO PIQUETE", xl + 1, y + 29.1, { size: 6 });
+    d.texto(r.hSaiPiq || "", xl + wl / 2, y + 33.9, { size: 8, bold: true, align: "c" });
+    // atividades
+    d.rect(xa, y, wa, 3.5, { fill: CINZA }); d.rect(xd, y, wd, 3.5, { fill: CINZA });
+    d.texto("Atv:", xa + wa / 2, y + 2.6, { size: 6, bold: true, align: "c" });
+    d.texto("DESCRIÇÃO", xd + wd / 2, y + 2.6, { size: 6, bold: true, align: "c" });
+    const opcoes = (r.opcoes || []).slice();
+    if (r.outraAtv) opcoes.push(r.outraAtv);
+    const marcadas = new Set(r.atividades || []); if (r.outraAtv) marcadas.add(r.outraAtv);
+    const nA = 12, ha = (hb - 3.5) / nA;
+    for (let i = 0; i < nA; i++) {
+      const yy = y + 3.5 + i * ha;
+      if (i) { d.linha(xa, yy, xa + wa, yy, 0.1); d.linha(xd, yy, xd + wd, yy, 0.1); }
+      const op = opcoes[i];
+      d.elipse(xa + wa / 2, yy + ha / 2, 2, 0.9, !!(op && marcadas.has(op)));
+      if (op) d.texto(op, xd + 1, yy + ha - 0.7, { size: 5.8, bold: marcadas.has(op), maxW: wd - 2 });
+    }
+    // direita: clima, acesso, DDS
+    d.texto("CONDIÇÕES CLIMÁTICAS", xr + wr / 2, y + 2.6, { size: 5.8, align: "c" });
+    const climas = ["Sol", "Nublado", "Chuva"];
+    [["MANHÃ", r.climaManha, 6.6], ["TARDE", r.climaTarde, 10.2]].forEach(([lab, v, dy]) => {
+      d.texto(lab, xr + 1.5, y + dy, { size: 5.8 });
+      climas.forEach((c, i) => { const cx = xr + 15 + i * 15; d.elipse(cx, y + dy - 0.8, 1, 1, v === c); d.texto(c, cx + 1.8, y + dy, { size: 5.5, bold: v === c }); });
+    });
+    d.linha(xr, y + 12, xr + wr, y + 12);
+    d.texto("CONDIÇÕES DE ACESSO", xr + wr / 2, y + 14.4, { size: 5.8, align: "c" });
+    [["BOM", "Bom"], ["REG.", "Regular"], ["MAL", "Mal"]].forEach(([lab, v], i) => {
+      const bx = xr + 3 + i * 19; d.rect(bx, y + 16, 6, 2.8);
+      if (r.acesso === v) { d.linha(bx + 1.2, y + 16.4, bx + 4.8, y + 18.4, 0.3); d.linha(bx + 4.8, y + 16.4, bx + 1.2, y + 18.4, 0.3); }
+      d.texto(lab, bx + 7, y + 18.3, { size: 5.5, bold: r.acesso === v });
+    });
+    d.linha(xr, y + 20.5, xr + wr, y + 20.5);
+    d.texto("TEMPO NO D.D.S.", xr + wr / 2, y + 22.9, { size: 5.8, align: "c" });
+    d.linha(xr, y + 24, xr + wr, y + 24);
+    d.linha(xr + wr / 2, y + 24, xr + wr / 2, y + hb);
+    d.texto("SEGURANÇA", xr + wr / 4, y + 26.3, { size: 5, align: "c" });
+    d.texto("MEIO AMBIENTE", xr + wr * 3 / 4, y + 26.3, { size: 5, align: "c" });
+    if (r.ddsSeg !== "" && r.ddsSeg != null) d.texto(r.ddsSeg + " min", xr + wr / 4, y + 32.5, { size: 8, bold: true, align: "c" });
+    if (r.ddsMA !== "" && r.ddsMA != null) d.texto(r.ddsMA + " min", xr + wr * 3 / 4, y + 32.5, { size: 8, bold: true, align: "c" });
+    y += hb + 1.5;
+
+    // equipe
+    const ce = [9, 54, 13, 51, 73];
+    function cabEquipe(yy) {
+      let xx = M; ["Nº", "NOME", "REG.", "FUNÇÃO", "ASSINATURA / OBSERVAÇÃO DO ENCARREGADO"].forEach((t, i) => {
+        d.rect(xx, yy, ce[i], 4, { fill: CINZA }); d.texto(t, xx + ce[i] / 2, yy + 2.9, { size: 6, bold: true, align: "c", maxW: ce[i] - 1 }); xx += ce[i];
+      });
+      return yy + 4;
+    }
+    function linhaEquipe(yy, i, p, h) {
+      let xx = M; const vals = p ? [String(i + 1).padStart(2, "0"), p.nome, p.reg, p.funcao,
+        [String(p.status || "").toUpperCase(), p.obs].filter(Boolean).join(" - ")] : [String(i + 1).padStart(2, "0"), "", "", "", ""];
+      vals.forEach((t, j) => {
+        d.rect(xx, yy, ce[j], h, { lw: 0.15 });
+        const ausente = p && j === 4 && p.status && p.status !== "Presente";
+        d.texto(t, j === 0 || j === 2 ? xx + ce[j] / 2 : xx + 1, yy + h - 1.1, { size: 5.8, align: j === 0 || j === 2 ? "c" : "l", maxW: ce[j] - 2, bold: ausente, cor: ausente ? "#D0021B" : null });
+        xx += ce[j];
+      });
+    }
+    y = cabEquipe(y);
+    const hr = 3.9;
+    for (let i = 0; i < ROWS_EQ; i++) linhaEquipe(y + i * hr, i, equipe[i], hr);
+    y += ROWS_EQ * hr + 1.2;
+
+    // veículos
+    const cv = [9, 61, 45, 13, 13, 59];
+    function cabVeic(yy) {
+      d.texto("RELAÇÃO DOS VEÍCULOS / EQUIPAMENTOS", M, yy + 2.6, { size: 6.5 });
+      yy += 3.4; let xx = M;
+      [["Nº", 0], ["DESCRIÇÃO", 1], ["PLACA", 2]].forEach(([t, i]) => { d.rect(xx, yy, cv[i], 6, { fill: CINZA }); d.texto(t, xx + cv[i] / 2, yy + 4.6, { size: 6, bold: true, align: "c" }); xx += cv[i]; });
+      d.rect(xx, yy, cv[3] + cv[4], 3, { fill: CINZA }); d.texto("HORÁRIO", xx + (cv[3] + cv[4]) / 2, yy + 2.2, { size: 5.5, bold: true, align: "c" });
+      d.rect(xx, yy + 3, cv[3], 3, { fill: CINZA }); d.texto("CHEGA", xx + cv[3] / 2, yy + 5.2, { size: 5.5, bold: true, align: "c" });
+      d.rect(xx + cv[3], yy + 3, cv[4], 3, { fill: CINZA }); d.texto("SAÍDA", xx + cv[3] + cv[4] / 2, yy + 5.2, { size: 5.5, bold: true, align: "c" });
+      xx += cv[3] + cv[4];
+      d.rect(xx, yy, cv[5], 6, { fill: CINZA }); d.texto("OBSERVAÇÃO", xx + cv[5] / 2, yy + 4.6, { size: 6, bold: true, align: "c" });
+      return yy + 6;
+    }
+    function linhaVeic(yy, i, v, h) {
+      let xx = M; const vals = [String(i + 1).padStart(2, "0"), v && v.descricao, v && v.placa, v && v.chega, v && v.saida, v && v.obs];
+      vals.forEach((t, j) => { d.rect(xx, yy, cv[j], h, { lw: 0.15 }); d.texto(t || "", [0, 2, 3, 4].includes(j) ? xx + cv[j] / 2 : xx + 1, yy + h - 1, { size: 5.8, align: [0, 2, 3, 4].includes(j) ? "c" : "l", maxW: cv[j] - 2 }); xx += cv[j]; });
+    }
+    y = cabVeic(y);
+    const hv = 3.55;
+    for (let i = 0; i < ROWS_VE; i++) linhaVeic(y + i * hv, i, veic[i], hv);
+    y += ROWS_VE * hv + 1.2;
+
+    // produção do dia
+    d.texto("PRODUÇÃO DO DIA", M, y + 2.6, { size: 6.5 }); y += 3.4;
+    const hp = 27; d.rect(M, y, W, hp);
+    const wc = 42, xc = M + W - wc;
+    for (let ly = y + 4.5; ly < y + hp - 0.5; ly += 4.5) d.linha(M, ly, ly > y + hp - 9 ? xc : M + W, ly, 0.1);
+    d.rect(xc, y + hp - 9, wc, 9);
+    d.texto("CHEGADA AO CANTEIRO", xc + wc / 2, y + hp - 6.6, { size: 5.5, align: "c" });
+    d.texto(r.hChegCant || "", xc + wc / 2, y + hp - 1.8, { size: 8, bold: true, align: "c" });
+    let fs = 6.8, lin = d.quebrar(r.producao, W - wc - 4, fs, false);
+    while (lin.length > 6 && fs > 4.8) { fs -= 0.4; lin = d.quebrar(r.producao, W - wc - 4, fs, false); }
+    const passo = lin.length > 6 ? (hp - 2) / lin.length : 4.5;
+    lin.forEach((t, i) => d.texto(t, M + 1.5, y + (i + 1) * passo - 1, { size: fs, maxW: W - wc - 3 }));
+    y += hp + 1.2;
+
+    // vistos
+    const hv2 = 13, wv = W / 3;
+    ["VISTO ENCARREGADO / RESPONSÁVEL", "VISTO SUPERVISOR", "VISTO SEÇÃO TÉCNICA / PLANEJAMENTO"].forEach((t, i) => {
+      const xx = M + i * wv; d.rect(xx, y, wv, hv2);
+      d.linha(xx + 10, y + 7.5, xx + wv - 10, y + 7.5, 0.15);
+      d.texto(t, xx + wv / 2, y + 11, { size: 6.5, align: "c" });
+    });
+    d.texto(cfg.rodape || "", M, 295.5, { size: 4.5, cor: "#777777" });
+
+    // continuação, se a equipe ou os veículos não couberem
+    if (equipe.length > ROWS_EQ || veic.length > ROWS_VE) {
+      d.pagina(); let yy = 6;
+      d.texto("PARTE DIÁRIA - continuação - " + (r.responsavel || "") + " - " + dataBr(r.data).replace(/ /g, ""), M, yy, { size: 8, bold: true }); yy += 3;
+      if (equipe.length > ROWS_EQ) { yy = cabEquipe(yy); for (let i = ROWS_EQ; i < equipe.length; i++) { linhaEquipe(yy, i, equipe[i], hr); yy += hr; } yy += 3; }
+      if (veic.length > ROWS_VE) { yy = cabVeic(yy); for (let i = ROWS_VE; i < veic.length; i++) { linhaVeic(yy, i, veic[i], hv); yy += hv; } }
+    }
+    return d.saida();
+  }
+  function base64(bin) {
+    if (typeof btoa === "function") return btoa(bin);
+    return Buffer.from(bin, "latin1").toString("base64");
+  }
+  function blob(bin) { const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i) & 255; return new Blob([u], { type: "application/pdf" }); }
+  return { gerar, base64, blob };
+})();
+if (typeof module !== "undefined") module.exports = PDFParte;
+
+</script>
+<script>
+/* ======== CONFIGURAÇÃO ========
+   Cole o endereço do app da Web do Apps Script (termina em /exec)
+   e a mesma CHAVE que está no script da planilha. */
+const SCRIPT_URL = "COLE_AQUI_O_ENDERECO_DO_SCRIPT";
+const CHAVE = "troque-esta-chave";
+/* ============================== */
+
+const ATIVIDADES = [
+  ["TOPOGRAFIA", ["Levantamento de PLDV", "Locação de Piquete Central", "Locação de Cavas Autoportantes"]],
+  ["PÁTIO", ["Recebimento de Materiais", "Corte de Cabos", "Escalonamento De Estrutura", "Corte Cabos dos Estais", "Transporte de Estrutura", "Transporte de Bobina"]],
+  ["CANTEIRO - Construção de Canteiros", ["Recebimento de Materiais", "Concretagem de bases", "Montagem de alojamentos", "Montagem de Usina"]],
+  ["CANTEIRO - Manutenção de Canteiro", ["Manutenção de canteiro", "Manutenção de Alojamentos", "Reformas"]],
+  ["CANTEIRO - Almoxarifado", ["Recebimento de Insumos", "Separação de material para construção", "Desmobilização de materiais"]],
+  ["CANTEIRO - Usina de Concreto", ["Liberação para Concretagem", "Lavagem de Equipamentos"]],
+  ["PRELIMINAR - Estudos de Solo", ["Sondagem", "Raio X"]],
+  ["PRELIMINAR - Acessos", ["Levantamento De Passivos Ambientais", "Croqui de Acesso", "Abertura de Acesso", "Recuperação de Acessos", "Instalação de Bueiros"]],
+  ["PRELIMINAR - Supressão", ["Limpeza De Faixa", "Limpeza de Área de Torre", "Corte Seletivo", "Instalação de Colchetes / Porteiras"]],
+  ["OBRA CIVIL - Blocos", ["Blocos Pré-Moldados", "Fabricação", "Transporte", "Instalação"]],
+  ["OBRA CIVIL - Carpintaria", ["Fabricação de Formas", "Fabricação de material de apoio"]],
+  ["OBRA CIVIL - Ferragem", ["Ferragem Fundação", "Fabricação", "Transporte", "Instalação"]],
+  ["OBRA CIVIL - Escavação", ["Escavação", "Escavação Estaiadas", "Escavação Autoportantes"]],
+  ["OBRA CIVIL - Nivelamento", ["Nivelamento", "Nivelamento Estaiadas", "Nivelamento Autoportantes"]],
+  ["OBRA CIVIL - Concretagem", ["Concretagem", "Concretagem Estaiadas", "Concretagem Autoportantes"]],
+  ["OBRA CIVIL - Reaterro", ["Regeneração", "Reaterro"]],
+  ["OBRA CIVIL - Ancoragem em Rocha", ["Ancoragem em Rocha", "Bloco ancorado"]],
+  ["OBRA CIVIL - Aterramento", ["Instalação De Fio Contrapeso", "Seccionamento de Cercas"]],
+  ["OBRA CIVIL - Testes", ["Medição de Resistência", "Ensaio de arrancamento"]],
+  ["MONTAGEM - Transporte de Estruturas", ["Transporte de Estruturas"]],
+  ["MONTAGEM - Pré-Montagem", ["Estaiadas", "Autoportante", "Revisão no Solo"]],
+  ["MONTAGEM - Montagem Manual", ["Estaiadas", "Autoportante"]],
+  ["MONTAGEM - Mecanizada", ["Remanejamento de Guindaste", "Içamento"]],
+  ["MONTAGEM - Revisão", ["Revisão", "Giro e Prumo / Flambagem", "Retensionamento dos Estais", "Revisão Final"]],
+  ["LANÇAMENTO - Cavaletes de Proteção", ["Montagem de Cavaletes", "Retirada de Cavaletes"]],
+  ["LANÇAMENTO - Pára-Raios", ["Lançamento"]],
+  ["LANÇAMENTO - Opgw", ["Piloto", "Lançamento"]],
+  ["LANÇAMENTO - Condutor", ["Instalação de Bandolas", "Piloto", "Lançamento"]],
+  ["LANÇAMENTO - Nivelamento", ["Nivelamento - Para-raios", "Nivelamento - OPGW", "Nivelamento - Condutor"]],
+  ["LANÇAMENTO - Grampeação/Ancoragem", ["Grampeção/ancoragem - Para-raios", "Grampeção/ancoragem - OPGW", "Grampeção/ancoragem - Condutor", "Jumper"]],
+  ["LANÇAMENTO - Acessórios", ["Espaçadores", "Amortecedores", "Ave-Fauna"]],
+  ["LANÇAMENTO - Travessia", ["Intalação de Proteções", "Lançamento de Cabos"]],
+  ["COMISSIONAMENTO", ["Revisão Final De Solo", "Revisão Final de Torre", "Entrega da LT"]]
+];
+const OPCOES = Object.fromEntries(ATIVIDADES);
+// atividade sugerida pela equipe do efetivo (o encarregado pode trocar)
+const SUGESTAO = {
+  "ACESSOS": "PRELIMINAR - Acessos", "PÁTIO DE MATERIAIS": "PÁTIO", "TRANSPORTE DE TORRE": "MONTAGEM - Transporte de Estruturas",
+  "PRÉ-MONTAGEM": "MONTAGEM - Pré-Montagem", "MONTAGEM MANUAL": "MONTAGEM - Montagem Manual", "IÇAMENTO": "MONTAGEM - Mecanizada",
+  "REVISÃO DE TORRE": "MONTAGEM - Revisão", "CAVALETES DE PROTEÇÃO": "LANÇAMENTO - Cavaletes de Proteção",
+  "LANÇAMENTO DE PARA-RAIO / OPGW": "LANÇAMENTO - Opgw", "NIVELAMENTO / GRAMPEAMENTO DE PARA-RAIO / OPGW": "LANÇAMENTO - Nivelamento",
+  "NIVELAMENTO CONDUTOR": "LANÇAMENTO - Nivelamento", "GRAMPEAMENTO CONDUTOR": "LANÇAMENTO - Grampeação/Ancoragem",
+  "ENCABEÇAMENTO CONDUTOR": "LANÇAMENTO - Grampeação/Ancoragem", "LANÇAMENTO DE CABO PILOTO": "LANÇAMENTO - Condutor",
+  "IÇAMENTO DE BANDOLAS": "LANÇAMENTO - Condutor", "INSTALAÇÃO ESPACADORES": "LANÇAMENTO - Acessórios",
+  "TRAVESSIAS": "LANÇAMENTO - Travessia", "COMISSIONAMENTO - CABOS": "COMISSIONAMENTO", "MANUTENÇÃO DE ALOJAMENTOS": "CANTEIRO - Manutenção de Canteiro",
+  "ALMOXARIFADO": "CANTEIRO - Almoxarifado", "FREIO CONDUTOR": "LANÇAMENTO - Condutor", "PULLER CONDUTOR": "LANÇAMENTO - Condutor",
+  "ARRAIA": "LANÇAMENTO - Condutor", "TRANSPORTE PRAÇA DE LANÇAMENTO": "PÁTIO"
+};
+const SEGS = { climaManha: ["Sol", "Nublado", "Chuva"], climaTarde: ["Sol", "Nublado", "Chuva"], acesso: ["Bom", "Regular", "Mal"] };
+const STATUS = ["Presente", "Falta", "Atestado", "Folga"];
+const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade";
+const LOCAL = !/^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+function ler(k, padrao) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? padrao : v; } catch (e) { return padrao; } }
+function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2800); }
+function hoje() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function fmtData(iso) { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; }
+function agoraBr(d) { d = d ? new Date(d) : new Date(); return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
+
+/* ---------- efetivo (vem da planilha, fica guardado no celular) ---------- */
+let efetivo = ler(K_EFETIVO, null);
+function encarregados() { return (efetivo && efetivo.encarregados) || []; }
+function acharEnc(reg) { return encarregados().find(e => String(e.r) === String(reg)); }
+function veiculosDe(pessoas) {
+  const out = [], vistos = new Set();
+  pessoas.forEach(p => String(p.v || "").split("|").map(s => s.trim()).filter(Boolean).forEach(item => {
+    const i = item.lastIndexOf("/"); const descricao = (i > 0 ? item.slice(0, i) : item).trim(), placa = (i > 0 ? item.slice(i + 1) : "").trim();
+    const chave = norm(placa || descricao); if (vistos.has(chave)) return; vistos.add(chave);
+    out.push({ descricao, placa, chega: "", saida: "", obs: "" });
+  }));
+  return out;
+}
+async function baixarEfetivo(manual) {
+  if (LOCAL || !navigator.onLine) { if (manual) toast(LOCAL ? "Envio não configurado no app." : "Sem internet agora."); return; }
+  const b = $("atualizarEfetivo"); b.disabled = true; b.textContent = "Atualizando…";
+  try {
+    const r = await comPrazo(fetch(SCRIPT_URL + "?acao=efetivo&chave=" + encodeURIComponent(CHAVE)), 30000);
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erro || "falha");
+    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [] };
+    gravar(K_EFETIVO, efetivo); renderEfetivo();
+    if (manual) toast(`Efetivo atualizado: ${efetivo.encarregados.length} encarregados`);
+  } catch (e) { if (manual) toast(e.message === "chave" ? "Chave errada no app. Avise o responsável." : "Não foi possível atualizar o efetivo agora."); }
+  finally { b.disabled = false; b.textContent = "Atualizar efetivo"; }
+}
+function renderEfetivo() {
+  const lista = encarregados(), sel = $("responsavelSel");
+  const temLista = lista.length > 0;
+  sel.hidden = !temLista; $("responsavelTxt").hidden = temLista;
+  const grupos = {};
+  lista.forEach(e => { const g = (e.o ? e.o + " · " : "") + (e.e || "SEM EQUIPE"); (grupos[g] = grupos[g] || []).push(e); });
+  sel.innerHTML = `<option value="">Escolha o encarregado</option>` + Object.keys(grupos).sort().map(g =>
+    `<optgroup label="${esc(g)}">${grupos[g].map(e => `<option value="${esc(e.r)}">${esc(e.n)}</option>`).join("")}</optgroup>`).join("");
+  sel.value = state.responsavelReg || "";
+  $("efetivoInfo").textContent = temLista
+    ? `Efetivo de ${efetivo.atualizado ? agoraBr(efetivo.atualizado) : "data desconhecida"}, guardado neste aparelho.`
+    : (LOCAL ? "Envio não configurado: digite o nome do encarregado." : "Abra o app com internet e toque em Atualizar efetivo para carregar os encarregados e as equipes.");
+  $("listaPessoas").innerHTML = lista.flatMap(e => [e, ...(e.m || [])]).filter((p, i, a) => a.findIndex(q => q.r === p.r) === i)
+    .map(p => `<option value="${esc(p.n)} - ${esc(p.r)}">`).join("");
+}
+
+/* ---------- estado do formulário ---------- */
+function blank(prev) {
+  return {
+    data: hoje(), controle: "",
+    responsavel: prev?.responsavel || "", responsavelReg: prev?.responsavelReg || "", obra: prev?.obra || "",
+    equipeNome: prev?.equipeNome || "", canteiro: prev?.canteiro || "", lt: prev?.lt || "",
+    atividade: prev?.atividade || "", atividades: [], outraAtv: "",
+    hChegPiq: "", hSaiPiq: "", hChegCant: "", climaManha: "", climaTarde: "", acesso: "", ddsSeg: "", ddsMA: "",
+    equipe: (prev?.equipe || []).map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
+    veiculos: (prev?.veiculos || []).map(v => ({ descricao: v.descricao, placa: v.placa, chega: "", saida: "", obs: "" })),
+    producao: ""
+  };
+}
+let state = blank(), editingId = null;
+(function () { const r = ler(K_RASCUNHO, null); if (r && r.state) { state = Object.assign(blank(), r.state); editingId = r.editingId || null; } })();
+function salvarRascunho() { gravar(K_RASCUNHO, { state, editingId }); }
+
+function aplicarEncarregado(enc) {
+  const cfg = (efetivo?.obras || {})[enc.o] || {};
+  const pessoas = [enc, ...(enc.m || [])];
+  Object.assign(state, {
+    responsavel: enc.n, responsavelReg: String(enc.r), obra: enc.o || "", equipeNome: enc.e || "",
+    canteiro: enc.c || cfg.canteiro || "", lt: cfg.lt || "",
+    equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "Presente", obs: "" })),
+    veiculos: veiculosDe(pessoas)
+  });
+  const ult = ler(K_ULTATV, {})[enc.r];
+  const atv = ult || SUGESTAO[String(enc.e || "").trim().toUpperCase()] || "";
+  if (atv && OPCOES[atv]) { state.atividade = atv; state.atividades = []; }
+}
+
+/* ---------- render ---------- */
+const simples = ["data", "controle", "hChegPiq", "hSaiPiq", "hChegCant", "outraAtv", "ddsSeg", "ddsMA", "producao"];
+function renderForm() {
+  simples.forEach(f => { $(f).value = state[f] ?? ""; });
+  $("responsavelSel").value = state.responsavelReg || "";
+  $("responsavelTxt").value = state.responsavel || "";
+  $("infoEquipe").hidden = !state.responsavel;
+  $("infoEq").textContent = [state.obra, state.equipeNome].filter(Boolean).join(" · ") || "-";
+  $("infoCant").textContent = state.canteiro || "-";
+  $("subtitulo").textContent = state.lt || "Grande Sertão";
+  $("atividade").value = state.atividade || "";
+  renderOpcoes();
+  document.querySelectorAll(".seg").forEach(el => {
+    const f = el.dataset.field;
+    el.innerHTML = SEGS[f].map(o => `<button type="button" data-v="${o}" aria-pressed="${state[f] === o}">${o}</button>`).join("");
+  });
+  renderEquipe(); renderVeiculos();
+  $("editing").textContent = editingId ? `Editando a parte diária de ${fmtData(state.data)}` : "";
+}
+function renderOpcoes() {
+  const ops = OPCOES[state.atividade] || [];
+  $("opcoes").innerHTML = ops.length ? ops.map(a => `<label class="check"><input type="checkbox" data-atv="${esc(a)}" ${state.atividades.includes(a) ? "checked" : ""}><span>${esc(a)}</span></label>`).join("")
+    : `<p class="empty">Escolha a atividade para ver as opções.</p>`;
+}
+function renderEquipe() {
+  const pres = state.equipe.filter(p => p.status === "Presente").length;
+  $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` : "";
+  $("equipe").innerHTML = state.equipe.length ? state.equipe.map((p, i) => `
+    <div class="person ${p.status !== "Presente" ? "out" : ""}">
+      <div class="p-head">
+        <div><div class="p-name">${esc(p.nome)}</div><div class="p-meta">${esc(p.reg)} · ${esc(p.funcao)}</div></div>
+        <button type="button" class="icon-btn" data-remove-p="${i}" aria-label="Remover ${esc(p.nome)}">Remover</button>
+      </div>
+      <div class="status">${STATUS.map(s => `<button type="button" data-s="${s}" data-pi="${i}" aria-pressed="${p.status === s}">${s}</button>`).join("")}</div>
+      <div class="p-obs"><input type="text" data-obs="${i}" value="${esc(p.obs)}" placeholder="Observação (opcional)"></div>
+    </div>`).join("") : `<p class="empty">Escolha o encarregado: a equipe dele entra aqui.</p>`;
+}
+function renderVeiculos() {
+  if (!state.veiculos.length) { $("veiculos").innerHTML = `<p class="empty">Nenhum veículo ou equipamento lançado.</p>`; return; }
+  $("veiculos").innerHTML = state.veiculos.map((v, i) => `
+    <div class="vehicle" data-vi="${i}">
+      <div class="v-top">Item ${i + 1}<button type="button" class="icon-btn" data-remove-v="${i}">Remover</button></div>
+      <label class="f full">Descrição<input type="text" data-vf="descricao" value="${esc(v.descricao)}" placeholder="Ex.: Caminhão carroceria"></label>
+      <label class="f">Placa<input type="text" data-vf="placa" value="${esc(v.placa)}" style="text-transform:uppercase"></label>
+      <label class="f">Observação<input type="text" data-vf="obs" value="${esc(v.obs)}"></label>
+      <label class="f">Chegada<input type="time" data-vf="chega" value="${esc(v.chega)}"></label>
+      <label class="f">Saída<input type="time" data-vf="saida" value="${esc(v.saida)}"></label>
+    </div>`).join("");
+}
+
+/* ---------- eventos do formulário ---------- */
+$("atividade").innerHTML = `<option value="">Escolha a atividade</option>` + ATIVIDADES.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+simples.forEach(f => $(f).addEventListener("input", e => { state[f] = e.target.value; salvarRascunho(); }));
+$("responsavelSel").addEventListener("change", e => {
+  const enc = acharEnc(e.target.value);
+  if (!enc) { Object.assign(state, { responsavel: "", responsavelReg: "", obra: "", equipeNome: "", canteiro: "" }); renderForm(); salvarRascunho(); return; }
+  if (state.responsavelReg && state.responsavelReg !== String(enc.r) && state.equipe.length &&
+    !confirm(`Trocar a equipe e os veículos pelos de ${enc.n}?`)) { e.target.value = state.responsavelReg; return; }
+  aplicarEncarregado(enc); salvarRascunho(); renderForm();
+});
+$("responsavelTxt").addEventListener("input", e => { state.responsavel = e.target.value.toUpperCase(); state.responsavelReg = ""; salvarRascunho(); });
+$("atualizarEfetivo").addEventListener("click", async () => {
+  await baixarEfetivo(true);
+  const enc = acharEnc(state.responsavelReg);
+  if (enc && confirm(`Recarregar a equipe de ${enc.n} pelo efetivo atualizado? As faltas marcadas hoje serão desfeitas.`)) { aplicarEncarregado(enc); salvarRascunho(); renderForm(); }
+});
+$("atividade").addEventListener("change", e => {
+  state.atividade = e.target.value; const ops = OPCOES[state.atividade] || [];
+  state.atividades = state.atividades.filter(a => ops.includes(a));
+  if (state.responsavelReg) { const m = ler(K_ULTATV, {}); m[state.responsavelReg] = state.atividade; gravar(K_ULTATV, m); }
+  renderOpcoes(); salvarRascunho();
+});
+$("opcoes").addEventListener("change", e => {
+  const a = e.target.dataset.atv; if (!a) return;
+  state.atividades = e.target.checked ? [...new Set([...state.atividades, a])] : state.atividades.filter(x => x !== a);
+  salvarRascunho();
+});
+document.querySelectorAll(".seg").forEach(el => el.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const f = el.dataset.field;
+  state[f] = state[f] === b.dataset.v ? "" : b.dataset.v;
+  el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === state[f]));
+  salvarRascunho();
+}));
+$("equipe").addEventListener("click", e => {
+  const s = e.target.closest("[data-s]");
+  if (s) { state.equipe[+s.dataset.pi].status = s.dataset.s; renderEquipe(); salvarRascunho(); return; }
+  const r = e.target.closest("[data-remove-p]");
+  if (r) { const i = +r.dataset.removeP; if (confirm(`Remover ${state.equipe[i].nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } }
+});
+$("equipe").addEventListener("input", e => { const i = e.target.dataset.obs; if (i !== undefined) { state.equipe[+i].obs = e.target.value; salvarRascunho(); } });
+$("addPessoaBtn").addEventListener("click", () => { $("addPessoaForm").classList.toggle("open"); $("buscaPessoa").focus(); });
+$("buscaPessoa").addEventListener("change", e => {
+  const m = e.target.value.match(/ - (\d+)$/); if (!m) return;
+  const p = encarregados().flatMap(x => [x, ...(x.m || [])]).find(q => String(q.r) === m[1]);
+  if (p) { e.target.value = p.n; $("novoReg").value = p.r; $("novaFuncao").value = p.f || ""; }
+});
+$("confirmPessoa").addEventListener("click", () => {
+  const nome = $("buscaPessoa").value.replace(/ - \d+$/, "").trim().toUpperCase();
+  if (!nome) { toast("Digite o nome da pessoa"); return; }
+  state.equipe.push({ nome, reg: $("novoReg").value.trim(), funcao: $("novaFuncao").value.trim().toUpperCase(), status: "Presente", obs: "" });
+  ["buscaPessoa", "novoReg", "novaFuncao"].forEach(id => $(id).value = "");
+  $("addPessoaForm").classList.remove("open"); renderEquipe(); salvarRascunho();
+});
+$("addVeiculo").addEventListener("click", () => { state.veiculos.push({ descricao: "", placa: "", chega: "", saida: "", obs: "" }); renderVeiculos(); salvarRascunho(); });
+$("veiculos").addEventListener("input", e => {
+  const row = e.target.closest("[data-vi]"), f = e.target.dataset.vf; if (!row || !f) return;
+  state.veiculos[+row.dataset.vi][f] = f === "placa" ? e.target.value.toUpperCase() : e.target.value; salvarRascunho();
+});
+$("veiculos").addEventListener("click", e => { const r = e.target.closest("[data-remove-v]"); if (r) { state.veiculos.splice(+r.dataset.removeV, 1); renderVeiculos(); salvarRascunho(); } });
+
+function mostrarAba(h) {
+  $("viewForm").hidden = h; $("viewHist").hidden = !h;
+  $("tabForm").setAttribute("aria-pressed", !h); $("tabHist").setAttribute("aria-pressed", h);
+  $("bar").style.display = h ? "none" : ""; window.scrollTo(0, 0);
+}
+$("tabForm").addEventListener("click", () => mostrarAba(false));
+$("tabHist").addEventListener("click", () => { renderFila(); mostrarAba(true); });
+
+/* ---------- PDF ---------- */
+function recPdf(rec) { return Object.assign({}, rec, { opcoes: OPCOES[rec.atividade] || [] }); }
+function nomePdf(rec) { return `Parte diaria ${rec.data || ""} ${String(rec.responsavel || "").split(" ")[0]}.pdf`; }
+$("pdfBtn").addEventListener("click", () => {
+  if (!validar(true)) return;
+  try {
+    const bin = PDFParte.gerar(recPdf(state), { rodape: "Visualização gerada no app em " + agoraBr() });
+    const url = URL.createObjectURL(PDFParte.blob(bin));
+    const a = document.createElement("a"); a.href = url; a.download = nomePdf(state); document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 5000);
+  } catch (e) { toast("Não foi possível gerar o PDF"); }
+});
+
+/* ---------- fila: salva no aparelho e envia quando houver internet ---------- */
+let sincronizando = false;
+const lerFila = () => ler(K_FILA, {}) || {};
+const gravarFila = f => gravar(K_FILA, f);
+const pendentes = () => Object.values(lerFila()).filter(i => !i.enviada).length;
+function comPrazo(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("tempo")), ms))]); }
+function limparFila() {
+  const f = lerFila(), lim = Date.now() - 30 * 864e5; let mud = false;
+  for (const [id, i] of Object.entries(f)) if (i.enviada && Date.parse(i.enviadaEm || 0) < lim) { delete f[id]; mud = true; }
+  if (mud) gravarFila(f);
+}
+function atualizarRede() {
+  const el = $("net"), n = pendentes(), pl = n === 1 ? "parte diária" : "partes diárias";
+  el.className = "net"; el.hidden = false;
+  if (LOCAL) { el.classList.add("off"); el.textContent = "Envio não configurado: as partes ficam só neste aparelho. Avise o responsável."; return; }
+  if (!navigator.onLine) { el.classList.add("off"); el.textContent = n ? `Sem internet. ${n} ${pl} guardada${n > 1 ? "s" : ""} no celular. O envio é automático quando o sinal voltar.` : "Sem internet. Pode preencher e salvar: fica guardado no celular e é enviado depois."; return; }
+  if (n) { el.classList.add("wait"); el.textContent = sincronizando ? `Enviando ${n} ${pl}…` : `${n} ${pl} aguardando envio.`; return; }
+  el.hidden = true;
+}
+async function sincronizar() {
+  if (sincronizando || LOCAL || !navigator.onLine) { atualizarRede(); return 0; }
+  sincronizando = true; atualizarRede(); let n = 0;
+  try {
+    for (const [id, item] of Object.entries(lerFila())) {
+      if (item.enviada) continue;
+      try {
+        const pdf = PDFParte.base64(PDFParte.gerar(recPdf(item.rec), { rodape: "Enviada pelo app em " + agoraBr() }));
+        const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ chave: CHAVE, id, rec: item.rec, pdf }) }), 90000);
+        let resp = null; try { resp = await r.json(); } catch (_) { }
+        if (!resp || !resp.ok) throw new Error((resp && resp.erro) || "falha");
+        const f = lerFila();
+        if (f[id] && f[id].rec.atualizadoEm === item.rec.atualizadoEm) { f[id].enviada = true; f[id].enviadaEm = new Date().toISOString(); gravarFila(f); }
+        n++;
+      } catch (e) {
+        if (e.message === "chave") toast("O envio foi recusado: chave errada. Avise o responsável.");
+        break;
+      }
+    }
+  } finally { sincronizando = false; renderFila(); atualizarRede(); }
+  return n;
+}
+function validar(soPdf) {
+  if (!state.data) { toast("Preencha a data"); $("data").focus(); return false; }
+  if (!state.responsavel.trim()) { toast("Escolha o encarregado"); return false; }
+  if (!soPdf && !state.atividade) { toast("Escolha a atividade"); $("atividade").focus(); return false; }
+  return true;
+}
+function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg || norm(s.responsavel).replace(/[^A-Z0-9]/g, "").slice(0, 30)); }
+$("saveBtn").addEventListener("click", async () => {
+  if (!validar()) return;
+  const id = editingId || idParte(state);
+  const rec = JSON.parse(JSON.stringify({ ...state, atualizadoEm: new Date().toISOString() }));
+  const f = lerFila(); f[id] = { rec, enviada: false };
+  if (!gravarFila(f)) { toast("Não foi possível guardar no celular. Libere espaço e tente de novo."); return; }
+  editingId = id; salvarRascunho(); renderForm(); renderFila();
+  const btn = $("saveBtn"); btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    await sincronizar();
+    if (LOCAL) toast("Salva neste aparelho, mas o envio não está configurado.");
+    else toast(lerFila()[id]?.enviada ? `Parte diária de ${fmtData(state.data)} enviada` : "Salva no celular. Vai ser enviada quando tiver internet.");
+  } finally { btn.disabled = false; btn.textContent = "Salvar parte diária"; }
+});
+$("novoBtn").addEventListener("click", () => {
+  if (!confirm("Começar uma nova parte diária? O encarregado, a equipe e os veículos continuam; o resto fica em branco.")) return;
+  state = blank(state); editingId = null; salvarRascunho(); renderForm(); window.scrollTo(0, 0);
+});
+
+/* ---------- lista do aparelho ---------- */
+function renderFila() {
+  const l = Object.entries(lerFila()).sort((a, b) => (b[1].rec.data || "").localeCompare(a[1].rec.data || ""));
+  $("filaInfo").textContent = l.length ? "Partes diárias salvas neste celular nos últimos 30 dias." : "Nenhuma parte diária salva neste celular ainda.";
+  $("filaList").innerHTML = l.map(([id, i]) => {
+    const pres = (i.rec.equipe || []).filter(p => p.status === "Presente").length;
+    const chip = LOCAL ? `<span class="chip env">Salva no aparelho</span>` : i.enviada ? `<span class="chip env">Enviada</span>` : `<span class="chip pend">Aguardando internet</span>`;
+    return `<div class="hist-item"><div><strong>${fmtData(i.rec.data)}</strong>
+      <div class="p-meta">${esc(i.rec.responsavel)} · ${pres} presentes${i.rec.atividade ? " · " + esc(i.rec.atividade) : ""}</div>${chip}</div>
+      <div class="hist-actions"><button type="button" class="btn ghost" data-fopen="${esc(id)}">Abrir</button><button type="button" class="btn ghost" data-fdup="${esc(id)}">Usar como base</button></div></div>`;
+  }).join("");
+}
+$("filaList").addEventListener("click", e => {
+  const b = e.target.closest("[data-fopen],[data-fdup]"); if (!b) return;
+  const id = b.dataset.fopen || b.dataset.fdup, i = lerFila()[id]; if (!i) return;
+  if (b.dataset.fdup) { state = blank(i.rec); editingId = null; toast("Nova parte diária com a mesma equipe e veículos"); }
+  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); delete state.atualizadoEm; editingId = id; }
+  salvarRascunho(); renderForm(); mostrarAba(false);
+});
+
+/* ---------- início ---------- */
+limparFila(); renderEfetivo(); renderForm(); renderFila(); atualizarRede();
+window.addEventListener("online", () => { atualizarRede(); sincronizar(); });
+window.addEventListener("offline", atualizarRede);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
+setInterval(sincronizar, 60000);
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => { });
+sincronizar();
+if (!efetivo || Date.now() - Date.parse(efetivo.recebido || 0) > 6 * 3600e3) baixarEfetivo(false);
+
+</script>
+</body>
+</html>
