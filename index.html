@@ -130,6 +130,16 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 
 [hidden]{display:none!important}
 
+.modal{position:fixed;inset:0;z-index:30;background:rgba(20,24,25,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.modal-box{background:var(--surface);color:var(--ink);border-radius:16px;padding:16px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.modal-box p{margin:0 0 6px;font-weight:600;font-size:1.02rem}
+.modal-box .btn{display:flex;flex-direction:column;align-items:center;gap:2px}
+.modal-box .btn small{font-weight:500;font-size:.78rem;opacity:.85}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.tag.novo{background:var(--soft);color:var(--primary)}
+.tag.hoje{background:#FFF1D6;color:#7A5200}
+@media (min-width:600px){.modal{align-items:center}}
+
 select{font:inherit;font-size:16px}
 optgroup{font-weight:700}
 </style>
@@ -222,6 +232,7 @@ optgroup{font-weight:700}
         <input type="text" id="novoReg" placeholder="Matrícula" inputmode="numeric">
         <input type="text" id="novaFuncao" placeholder="Função">
       </div>
+      <label class="check" style="background:transparent"><input type="checkbox" id="soHojeChk"><span>Só nesta parte (não muda a composição da equipe)</span></label>
       <button type="button" class="btn primary" id="confirmPessoa">Adicionar à equipe</button>
     </div>
   </section>
@@ -255,6 +266,14 @@ optgroup{font-weight:700}
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modalTirar" hidden role="dialog" aria-modal="true" aria-labelledby="modalTxt">
+  <div class="modal-box">
+    <p id="modalTxt"></p>
+    <button type="button" class="btn primary" id="tirarDeVez">Tirar da equipe<small>A composição é atualizada</small></button>
+    <button type="button" class="btn ghost" id="tirarHoje">Só desta parte<small>Continua na equipe nas próximas</small></button>
+    <button type="button" class="btn ghost" id="tirarCancelar">Cancelar</button>
+  </div>
+</div>
 
 <script>
 /* ---------- PDF da parte diária no modelo da folha (sem bibliotecas) ---------- */
@@ -543,8 +562,8 @@ if (typeof module !== "undefined") module.exports = PDFParte;
 /* ======== CONFIGURAÇÃO ========
    Cole o endereço do app da Web do Apps Script (termina em /exec)
    e a mesma CHAVE que está no script da planilha. */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNgJAbGP4rqzbnYTYzVAYV77j2JjRz394Wi6va7mIHl_bI89SgTrGTLw5RRE5rxCa6KA/exec";
-const CHAVE = "88415620";
+const SCRIPT_URL = "COLE_AQUI_O_ENDERECO_DO_SCRIPT";
+const CHAVE = "troque-esta-chave";
 /* ============================== */
 
 const ATIVIDADES = [
@@ -598,6 +617,7 @@ const SUGESTAO = {
 };
 const SEGS = { climaManha: ["Sol", "Nublado", "Chuva"], climaTarde: ["Sol", "Nublado", "Chuva"], acesso: ["Bom", "Regular", "Mal"] };
 const STATUS = ["Presente", "Falta", "Atestado", "Folga"];
+const K_AJ = "pd2.ajustesPendentes";
 const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade", K_USUARIO = "pd2.usuario", K_APARELHO = "pd2.aparelho";
 const LOCAL = !/^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
 
@@ -613,7 +633,43 @@ function agoraBr(d) { d = d ? new Date(d) : new Date(); return d.toLocaleString(
 
 /* ---------- efetivo (vem da planilha, fica guardado no celular) ---------- */
 let efetivo = ler(K_EFETIVO, null);
-function encarregados() { return (efetivo && efetivo.encarregados) || []; }
+/* ajustes de equipe feitos no app: valem na hora no celular e vão para a composição quando a parte é enviada */
+let efAp = null;
+function aplicarAjustes(ef, lista) {
+  const encs = ef.encarregados || [];
+  lista.forEach(a => {
+    if (a.acao === "remover") { const e = encs.find(x => String(x.r) === String(a.de)); if (e) e.m = (e.m || []).filter(p => String(p.r) !== String(a.r)); }
+    if (a.acao === "incluir") {
+      encs.forEach(e => { e.m = (e.m || []).filter(p => String(p.r) !== String(a.r)); });
+      const e = encs.find(x => String(x.r) === String(a.para));
+      if (e && String(e.r) !== String(a.r)) e.m.push({ r: a.r, n: a.n, f: a.f || "", v: "" });
+    }
+  });
+  return ef;
+}
+function efetivoAplicado(excluirParte) {
+  if (!efetivo) return null;
+  const ef = JSON.parse(JSON.stringify(efetivo));
+  (ler(K_AJ, []) || []).filter(p => p.parteId !== excluirParte).forEach(p => aplicarAjustes(ef, p.ajustes || []));
+  return ef;
+}
+function recalcular() { efAp = efetivoAplicado(null); }
+recalcular();
+function encarregados() { return (efAp && efAp.encarregados) || []; }
+function equipeBase(encReg, excluirParte) {
+  const ef = efetivoAplicado(excluirParte); const e = ef && (ef.encarregados || []).find(x => String(x.r) === String(encReg));
+  return e ? [e, ...(e.m || [])] : null;
+}
+function calcularAjustes(s, parteId) {
+  const base = equipeBase(s.responsavelReg, parteId); if (!base) return [];
+  const enc = String(s.responsavelReg), baseRegs = new Set(base.map(p => String(p.r)));
+  const atual = s.equipe.filter(p => !p.soHoje && p.reg), atualRegs = new Set(atual.map(p => String(p.reg)));
+  const fora = new Set((s.foraHoje || []).map(String));
+  const aj = [];
+  base.forEach(p => { const r = String(p.r); if (r !== enc && !atualRegs.has(r) && !fora.has(r)) aj.push({ acao: "remover", r, n: p.n, f: p.f || "", de: enc }); });
+  atual.forEach(p => { const r = String(p.reg); if (r !== enc && !baseRegs.has(r)) aj.push({ acao: "incluir", r, n: p.nome, f: p.funcao || "", para: enc }); });
+  return aj;
+}
 function acharEnc(reg) { return encarregados().find(e => String(e.r) === String(reg)); }
 function veiculosDe(pessoas) {
   const out = [], vistos = new Set();
@@ -632,7 +688,9 @@ async function baixarEfetivo(manual) {
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || "falha");
     efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [] };
-    gravar(K_EFETIVO, efetivo); renderEfetivo();
+    gravar(K_EFETIVO, efetivo);
+    gravar(K_AJ, (ler(K_AJ, []) || []).filter(p => !p.enviada)); // os já enviados já estão na composição
+    recalcular(); renderEfetivo(); renderEquipe();
     if (manual) toast(`Efetivo atualizado: ${efetivo.encarregados.length} encarregados`);
   } catch (e) { if (manual) toast(e.message === "chave" ? "Chave errada no app. Avise o responsável." : "Não foi possível atualizar o efetivo agora."); }
   finally { b.disabled = false; b.textContent = "Atualizar efetivo"; }
@@ -702,13 +760,17 @@ function rodapePdf(rec, acao) {
 
 /* ---------- estado do formulário ---------- */
 function blank(prev) {
+  const enc = prev?.responsavelReg ? acharEnc(prev.responsavelReg) : null;
+  const eqPrev = enc ? [enc, ...(enc.m || [])].map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "" }))
+    : (prev?.equipe || []).filter(p => !p.soHoje);
   return {
+    foraHoje: [],
     data: hoje(), controle: "",
     responsavel: prev?.responsavel || "", responsavelReg: prev?.responsavelReg || "", obra: prev?.obra || "",
     equipeNome: prev?.equipeNome || "", canteiro: prev?.canteiro || "", lt: prev?.lt || "",
     atividade: prev?.atividade || "", atividades: [], outraAtv: "",
     hChegPiq: "", hSaiPiq: "", hChegCant: "", climaManha: "", climaTarde: "", acesso: "", ddsSeg: "", ddsMA: "",
-    equipe: (prev?.equipe || []).map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
+    equipe: eqPrev.map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
     veiculos: (prev?.veiculos || []).map(v => ({ descricao: v.descricao, placa: v.placa, chega: "", saida: "", obs: "" })),
     producao: ""
   };
@@ -723,7 +785,7 @@ function aplicarEncarregado(enc) {
   Object.assign(state, {
     responsavel: enc.n, responsavelReg: String(enc.r), obra: enc.o || "", equipeNome: enc.e || "",
     canteiro: enc.c || cfg.canteiro || "", lt: cfg.lt || "",
-    equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "Presente", obs: "" })),
+    equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "Presente", obs: "" })), foraHoje: [],
     veiculos: veiculosDe(pessoas)
   });
   const ult = ler(K_ULTATV, {})[enc.r];
@@ -758,10 +820,12 @@ function renderOpcoes() {
 function renderEquipe() {
   const pres = state.equipe.filter(p => p.status === "Presente").length;
   $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` : "";
+  const base = state.responsavelReg ? equipeBase(state.responsavelReg, editingId) : null;
+  const baseRegs = new Set((base || []).map(p => String(p.r)));
   $("equipe").innerHTML = state.equipe.length ? state.equipe.map((p, i) => `
     <div class="person ${p.status !== "Presente" ? "out" : ""}">
       <div class="p-head">
-        <div><div class="p-name">${esc(p.nome)}</div><div class="p-meta">${esc(p.reg)} · ${esc(p.funcao)}</div></div>
+        <div><div class="p-name">${esc(p.nome)}${p.soHoje ? `<span class="tag hoje">só hoje</span>` : base && p.reg && !baseRegs.has(String(p.reg)) ? `<span class="tag novo">entra na equipe</span>` : ""}</div><div class="p-meta">${esc(p.reg)} · ${esc(p.funcao)}</div></div>
         <button type="button" class="icon-btn" data-remove-p="${i}" aria-label="Remover ${esc(p.nome)}">Remover</button>
       </div>
       <div class="status">${STATUS.map(s => `<button type="button" data-s="${s}" data-pi="${i}" aria-pressed="${p.status === s}">${s}</button>`).join("")}</div>
@@ -818,20 +882,40 @@ $("equipe").addEventListener("click", e => {
   const s = e.target.closest("[data-s]");
   if (s) { state.equipe[+s.dataset.pi].status = s.dataset.s; renderEquipe(); salvarRascunho(); return; }
   const r = e.target.closest("[data-remove-p]");
-  if (r) { const i = +r.dataset.removeP; if (confirm(`Remover ${state.equipe[i].nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } }
+  if (r) {
+    const i = +r.dataset.removeP, p = state.equipe[i];
+    if (!p.reg || p.soHoje || !state.responsavelReg) { if (confirm(`Remover ${p.nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } return; }
+    abrirModalTirar(i);
+  }
 });
 $("equipe").addEventListener("input", e => { const i = e.target.dataset.obs; if (i !== undefined) { state.equipe[+i].obs = e.target.value; salvarRascunho(); } });
+let tirarIdx = -1;
+function abrirModalTirar(i) { tirarIdx = i; $("modalTxt").textContent = `Tirar ${state.equipe[i].nome}:`; $("modalTirar").hidden = false; $("tirarDeVez").focus(); }
+function fecharModal() { $("modalTirar").hidden = true; tirarIdx = -1; }
+$("tirarDeVez").addEventListener("click", () => { if (tirarIdx >= 0) { state.equipe.splice(tirarIdx, 1); renderEquipe(); salvarRascunho(); toast("Sai da equipe quando a parte for salva"); } fecharModal(); });
+$("tirarHoje").addEventListener("click", () => {
+  if (tirarIdx >= 0) { const p = state.equipe.splice(tirarIdx, 1)[0]; state.foraHoje = [...new Set([...(state.foraHoje || []), String(p.reg)])]; renderEquipe(); salvarRascunho(); }
+  fecharModal();
+});
+$("tirarCancelar").addEventListener("click", fecharModal);
+$("modalTirar").addEventListener("click", e => { if (e.target.id === "modalTirar") fecharModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modalTirar").hidden) fecharModal(); });
 $("addPessoaBtn").addEventListener("click", () => { $("addPessoaForm").classList.toggle("open"); $("buscaPessoa").focus(); });
 $("buscaPessoa").addEventListener("change", e => {
   const m = e.target.value.match(/ - (\d+)$/); if (!m) return;
-  const p = encarregados().flatMap(x => [x, ...(x.m || [])]).find(q => String(q.r) === m[1]);
+  const p = acharPessoa(m[1]);
   if (p) { e.target.value = p.n; $("novoReg").value = p.r; $("novaFuncao").value = p.f || ""; }
 });
 $("confirmPessoa").addEventListener("click", () => {
   const nome = $("buscaPessoa").value.replace(/ - \d+$/, "").trim().toUpperCase();
   if (!nome) { toast("Digite o nome da pessoa"); return; }
-  state.equipe.push({ nome, reg: $("novoReg").value.trim(), funcao: $("novaFuncao").value.trim().toUpperCase(), status: "Presente", obs: "" });
-  ["buscaPessoa", "novoReg", "novaFuncao"].forEach(id => $(id).value = "");
+  const reg = $("novoReg").value.trim();
+  if (reg && state.equipe.some(p => String(p.reg) === reg)) { toast("Essa pessoa já está na equipe"); return; }
+  const soHoje = $("soHojeChk").checked || !reg;
+  state.equipe.push({ nome, reg, funcao: $("novaFuncao").value.trim().toUpperCase(), status: "Presente", obs: "", soHoje });
+  state.foraHoje = (state.foraHoje || []).filter(r => r !== reg);
+  if (!reg && !$("soHojeChk").checked) toast("Sem matrícula: entra só nesta parte");
+  ["buscaPessoa", "novoReg", "novaFuncao"].forEach(id => $(id).value = ""); $("soHojeChk").checked = false;
   $("addPessoaForm").classList.remove("open"); renderEquipe(); salvarRascunho();
 });
 $("addVeiculo").addEventListener("click", () => { state.veiculos.push({ descricao: "", placa: "", chega: "", saida: "", obs: "" }); renderVeiculos(); salvarRascunho(); });
@@ -893,7 +977,10 @@ async function sincronizar() {
         let resp = null; try { resp = await r.json(); } catch (_) { }
         if (!resp || !resp.ok) throw new Error((resp && resp.erro) || "falha");
         const f = lerFila();
-        if (f[id] && f[id].rec.atualizadoEm === item.rec.atualizadoEm) { f[id].enviada = true; f[id].enviadaEm = new Date().toISOString(); gravarFila(f); }
+        if (f[id] && f[id].rec.atualizadoEm === item.rec.atualizadoEm) {
+          f[id].enviada = true; f[id].enviadaEm = new Date().toISOString(); gravarFila(f);
+          gravar(K_AJ, (ler(K_AJ, []) || []).map(p => p.parteId === id ? Object.assign(p, { enviada: true }) : p));
+        }
         n++;
       } catch (e) {
         if (e.message === "chave") toast("O envio foi recusado: chave errada. Avise o responsável.");
@@ -901,6 +988,7 @@ async function sincronizar() {
       }
     }
   } finally { sincronizando = false; renderFila(); atualizarRede(); }
+  if (n) baixarEfetivo(false); // pega a composição já atualizada pelo script
   return n;
 }
 function validar(soPdf) {
@@ -914,7 +1002,11 @@ function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg ||
 $("saveBtn").addEventListener("click", async () => {
   if (!validar()) return;
   const id = editingId || idParte(state);
-  const rec = JSON.parse(JSON.stringify({ ...state, preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
+  const ajustes = calcularAjustes(state, id);
+  const rec = JSON.parse(JSON.stringify({ ...state, ajustes, preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
+  const pend = (ler(K_AJ, []) || []).filter(p => p.parteId !== id);
+  if (ajustes.length) pend.push({ parteId: id, ajustes, enviada: false });
+  gravar(K_AJ, pend); recalcular();
   const f = lerFila(); f[id] = { rec, enviada: false };
   if (!gravarFila(f)) { toast("Não foi possível guardar no celular. Libere espaço e tente de novo."); return; }
   editingId = id; salvarRascunho(); renderForm(); renderFila();
@@ -922,7 +1014,11 @@ $("saveBtn").addEventListener("click", async () => {
   try {
     await sincronizar();
     if (LOCAL) toast("Salva neste aparelho, mas o envio não está configurado.");
-    else toast(lerFila()[id]?.enviada ? `Parte diária de ${fmtData(state.data)} enviada` : "Salva no celular. Vai ser enviada quando tiver internet.");
+    else {
+      const sai = ajustes.filter(a => a.acao === "remover").length, entra = ajustes.filter(a => a.acao === "incluir").length;
+      const eq = ajustes.length ? ` Equipe atualizada: ${entra ? entra + " entrou" + (entra > 1 ? "aram" : "") : ""}${entra && sai ? ", " : ""}${sai ? sai + " saiu" + (sai > 1 ? "ram" : "") : ""}.` : "";
+      toast((lerFila()[id]?.enviada ? `Parte diária de ${fmtData(state.data)} enviada.` : "Salva no celular. Vai ser enviada quando tiver internet.") + eq);
+    }
   } finally { btn.disabled = false; btn.textContent = "Salvar parte diária"; }
 });
 $("novoBtn").addEventListener("click", () => {
@@ -946,19 +1042,19 @@ $("filaList").addEventListener("click", e => {
   const b = e.target.closest("[data-fopen],[data-fdup]"); if (!b) return;
   const id = b.dataset.fopen || b.dataset.fdup, i = lerFila()[id]; if (!i) return;
   if (b.dataset.fdup) { state = blank(i.rec); editingId = null; toast("Nova parte diária com a mesma equipe e veículos"); }
-  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho"].forEach(k => delete state[k]); editingId = id; }
+  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho", "ajustes"].forEach(k => delete state[k]); editingId = id; }
   salvarRascunho(); renderForm(); mostrarAba(false);
 });
 
 /* ---------- início ---------- */
 limparFila(); renderEfetivo(); renderForm(); renderFila(); atualizarRede();
-window.addEventListener("online", () => { atualizarRede(); sincronizar(); });
+window.addEventListener("online", () => { atualizarRede(); sincronizar(); baixarEfetivo(false); });
 window.addEventListener("offline", atualizarRede);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
 setInterval(sincronizar, 60000);
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => { });
 sincronizar();
-if (!efetivo || Date.now() - Date.parse(efetivo.recebido || 0) > 6 * 3600e3) baixarEfetivo(false);
+baixarEfetivo(false); // sempre que abrir com internet
 
 </script>
 </body>
