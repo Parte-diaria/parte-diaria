@@ -139,6 +139,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .tag.novo{background:var(--soft);color:var(--primary)}
 .tag.hoje{background:#FFF1D6;color:#7A5200}
 @media (min-width:600px){.modal{align-items:center}}
+/* antes de entrar (canteiro + matrícula) só aparece o bloco de entrada */
+body.sem-login #viewForm > section:not(#blocoUsuario){display:none}
+body.sem-login #bar{display:none!important}
 
 select{font:inherit;font-size:16px}
 optgroup{font-weight:700}
@@ -161,8 +164,10 @@ optgroup{font-weight:700}
   <p class="status-line" id="editing"></p>
 
   <section class="block" id="blocoUsuario" hidden>
-    <h2>Quem está usando este celular?</h2>
-    <p class="empty" style="margin-top:0">Informe a sua matrícula uma vez. Ela vai junto em todas as partes enviadas deste celular.</p>
+    <h2>Entrar</h2>
+    <p class="empty" style="margin-top:0">Escolha o seu canteiro e informe a sua matrícula. É só uma vez: o celular guarda e já traz o efetivo do canteiro.</p>
+    <label class="f">Canteiro<select id="canteiroSel"><option value="">Carregando canteiros…</option></select></label>
+    <p class="empty" id="canteiroInfo" style="margin:6px 0 10px"></p>
     <label class="f">Sua matrícula<input type="text" id="usuarioReg" inputmode="numeric" autocomplete="off"></label>
     <p class="usuario-achado" id="usuarioAchado"></p>
     <label class="f" id="usuarioNomeLbl" hidden>Seu nome<input type="text" id="usuarioNome" autocomplete="off"></label>
@@ -618,7 +623,7 @@ const SUGESTAO = {
 };
 const SEGS = { climaManha: ["Sol", "Nublado", "Chuva"], climaTarde: ["Sol", "Nublado", "Chuva"], acesso: ["Bom", "Regular", "Mal"] };
 const STATUS = ["Presente", "Falta", "Atestado", "Folga"];
-const K_AJ = "pd2.ajustesPendentes";
+const K_AJ = "pd2.ajustesPendentes", K_CANTEIRO = "pd2.canteiro", K_CANTEIROS = "pd2.canteiros";
 const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade", K_USUARIO = "pd2.usuario", K_APARELHO = "pd2.aparelho";
 const LOCAL = !/^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
 
@@ -681,21 +686,40 @@ function veiculosDe(pessoas) {
   }));
   return out;
 }
-async function baixarEfetivo(manual) {
-  if (LOCAL || !navigator.onLine) { if (manual) toast(LOCAL ? "Envio não configurado no app." : "Sem internet agora."); return; }
+// baixa só o efetivo do canteiro (o escolhido na entrada, ou o que está sendo escolhido agora)
+async function baixarEfetivo(manual, cant) {
+  cant = cant || canteiro;
+  if (!cant) return false;
+  if (LOCAL || !navigator.onLine) { if (manual) toast(LOCAL ? "Envio não configurado no app." : "Sem internet agora."); return false; }
   const b = $("atualizarEfetivo"); b.disabled = true; b.textContent = "Atualizando…";
   try {
-    const r = await comPrazo(fetch(SCRIPT_URL + "?acao=efetivo&chave=" + encodeURIComponent(CHAVE)), 30000);
+    const r = await comPrazo(fetch(SCRIPT_URL + "?acao=efetivo&chave=" + encodeURIComponent(CHAVE) + "&canteiro=" + encodeURIComponent(cant)), 30000);
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || "falha");
-    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [], frota: j.frota || [] };
+    if (j.canteiros) { canteiros = j.canteiros; gravar(K_CANTEIROS, canteiros); }
+    efetivo = { canteiro: j.canteiro || cant, atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [], frota: j.frota || [] };
     gravar(K_EFETIVO, efetivo);
     gravar(K_AJ, (ler(K_AJ, []) || []).filter(p => !p.enviada)); // os já enviados já estão na composição
     recalcular(); renderEfetivo(); renderEquipe();
-    if (manual) toast(`Efetivo atualizado: ${efetivo.encarregados.length} encarregados`);
-  } catch (e) { if (manual) toast(e.message === "chave" ? "Chave errada no app. Avise o responsável." : "Não foi possível atualizar o efetivo agora."); }
+    if (manual) toast(`Efetivo de ${efetivo.canteiro} atualizado: ${efetivo.encarregados.length} encarregados`);
+    return true;
+  } catch (e) {
+    if (e.message === "canteiro" && cant === canteiro) { toast(`O canteiro ${cant} não está mais na lista. Escolha de novo.`); sair(); }
+    else if (manual || cant !== canteiro) toast(e.message === "chave" ? "Chave errada no app. Avise o responsável." : e.message === "canteiro" ? "Canteiro não encontrado na planilha." : "Não foi possível baixar o efetivo agora.");
+    return false;
+  }
   finally { b.disabled = false; b.textContent = "Atualizar efetivo"; }
 }
+// lista de canteiros (vem da aba CONFIG da planilha)
+let canteiros = ler(K_CANTEIROS, []) || [];
+async function baixarCanteiros() {
+  if (LOCAL || !navigator.onLine) return;
+  try {
+    const j = await (await comPrazo(fetch(SCRIPT_URL + "?acao=canteiros&chave=" + encodeURIComponent(CHAVE)), 20000)).json();
+    if (j.ok) { canteiros = j.canteiros || []; gravar(K_CANTEIROS, canteiros); renderCanteiros(); }
+  } catch (e) { }
+}
+function efetivoDoCanteiro(c) { return !!(efetivo && c && norm(efetivo.canteiro) === norm(c)); }
 function renderEfetivo() {
   const lista = encarregados(), sel = $("responsavelSel");
   const temLista = lista.length > 0;
@@ -706,7 +730,7 @@ function renderEfetivo() {
     `<optgroup label="${esc(g)}">${grupos[g].map(e => `<option value="${esc(e.r)}">${esc(e.n)}</option>`).join("")}</optgroup>`).join("");
   sel.value = state.responsavelReg || "";
   $("efetivoInfo").textContent = temLista
-    ? `Efetivo de ${efetivo.atualizado ? agoraBr(efetivo.atualizado) : "data desconhecida"}, guardado neste aparelho.`
+    ? `Efetivo do canteiro ${efetivo.canteiro || ""} de ${efetivo.atualizado ? agoraBr(efetivo.atualizado) : "data desconhecida"}, guardado neste aparelho.`
     : (LOCAL ? "Envio não configurado: digite o nome do encarregado." : "Abra o app com internet e toque em Atualizar efetivo para carregar os encarregados e as equipes.");
   $("listaPlacas").innerHTML = ((efetivo && efetivo.frota) || []).map(x => `<option value="${esc(x.p)}">${esc(x.d)} · ${esc(x.o)}</option>`).join("");
   $("listaPessoas").innerHTML = todasPessoas().map(p => `<option value="${esc(p.n)} - ${esc(p.r)}">`).join("");
@@ -718,42 +742,74 @@ function todasPessoas() {
 }
 function acharPessoa(reg) { reg = String(reg || "").trim().replace(/^0+/, ""); return reg ? todasPessoas().find(p => String(p.r).replace(/^0+/, "") === reg) : null; }
 
-/* ---------- quem está usando o celular ---------- */
+/* ---------- entrada: canteiro + matrícula de quem usa o celular ---------- */
 let usuario = ler(K_USUARIO, null);
+let canteiro = ler(K_CANTEIRO, "") || "";
+if (canteiro && !efetivoDoCanteiro(canteiro) && efetivo && efetivo.canteiro) canteiro = ""; // segurança: celular com efetivo de outro canteiro
 const aparelho = (function () {
   let a = ler(K_APARELHO, null);
   if (!a) { a = Math.random().toString(36).slice(2, 6).toUpperCase() + Date.now().toString(36).slice(-3).toUpperCase(); gravar(K_APARELHO, a); }
   return a;
 })();
+const entrou = () => !!(usuario && (canteiro || LOCAL));
 function renderUsuario() {
-  const sem = !usuario;
+  const sem = !entrou();
   $("blocoUsuario").hidden = !sem;
+  document.body.classList.toggle("sem-login", sem);
   $("usuarioLinha").innerHTML = sem ? "" :
-    `Preenchendo como <b>${esc(usuario.nome)}</b> (${esc(usuario.reg)}) · aparelho ${esc(aparelho)} <button type="button" id="trocarUsuario">Trocar</button>`;
+    `Preenchendo como <b>${esc(usuario.nome)}</b> (${esc(usuario.reg)})${canteiro ? ` · canteiro <b>${esc(canteiro)}</b>` : ""} · aparelho ${esc(aparelho)} <button type="button" id="trocarUsuario">Trocar</button>`;
   const t = $("trocarUsuario");
-  if (t) t.onclick = () => { if (confirm("Trocar a pessoa que usa este celular?")) { usuario = null; try { localStorage.removeItem(K_USUARIO); } catch (e) { } renderUsuario(); window.scrollTo(0, 0); } };
+  if (t) t.onclick = () => { if (confirm("Trocar a pessoa ou o canteiro deste celular?")) sair(); };
+  if (sem) { renderCanteiros(); if (usuario && !$("usuarioReg").value) $("usuarioReg").value = usuario.reg; checarMatricula(); }
 }
+function sair() {
+  usuario = null; try { localStorage.removeItem(K_USUARIO); } catch (e) { }
+  renderUsuario(); window.scrollTo(0, 0); baixarCanteiros();
+}
+function renderCanteiros() {
+  const sel = $("canteiroSel"), atual = sel.value || canteiro || (efetivo && efetivo.canteiro) || "";
+  sel.innerHTML = canteiros.length ? `<option value="">Escolha o canteiro</option>` + canteiros.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")
+    : `<option value="">${navigator.onLine ? "Carregando canteiros…" : "Sem internet: conecte para carregar"}</option>`;
+  if (canteiros.includes(atual)) sel.value = atual;
+  infoCanteiro();
+}
+function infoCanteiro() {
+  const c = $("canteiroSel").value, el = $("canteiroInfo");
+  el.textContent = LOCAL ? "Envio não configurado: escolha não é necessária." : !c ? (canteiros.length ? "" : "Na primeira vez o celular precisa de internet para carregar os canteiros.")
+    : efetivoDoCanteiro(c) ? `Efetivo de ${c}: ${(efetivo.encarregados || []).length} encarregados, ${todasPessoas().length} pessoas.` : navigator.onLine ? `Baixando o efetivo de ${c}…` : "Sem internet: conecte para baixar o efetivo deste canteiro.";
+}
+$("canteiroSel").addEventListener("change", async () => {
+  const c = $("canteiroSel").value; infoCanteiro(); checarMatricula();
+  if (c && !efetivoDoCanteiro(c)) { await baixarEfetivo(false, c); if ($("canteiroSel").value === c) { infoCanteiro(); checarMatricula(); } }
+});
 function checarMatricula() {
-  const reg = $("usuarioReg").value.trim(), p = acharPessoa(reg), el = $("usuarioAchado");
-  const semEfetivo = todasPessoas().length === 0;
+  const reg = $("usuarioReg").value.trim(), c = $("canteiroSel").value, el = $("usuarioAchado");
+  const pronto = LOCAL || efetivoDoCanteiro(c), p = pronto ? acharPessoa(reg) : null;
+  const semEfetivo = LOCAL && todasPessoas().length === 0;
   $("usuarioNomeLbl").hidden = !(reg && !p && semEfetivo);
-  el.className = "usuario-achado" + (reg && !p && !semEfetivo ? " nao" : "");
-  el.textContent = !reg ? "" : p ? `${p.n} · ${p.f || ""}` : semEfetivo ? "Efetivo ainda não carregado: digite o seu nome." : "Matrícula não encontrada no efetivo.";
+  el.className = "usuario-achado" + (reg && pronto && !p && !semEfetivo ? " nao" : "");
+  el.textContent = !reg ? "" : p ? `${p.n} · ${p.f || ""}` : semEfetivo ? "Efetivo ainda não carregado: digite o seu nome." : !c ? "" : !pronto ? "" : `Matrícula não encontrada no efetivo de ${c}.`;
   return p;
 }
 $("usuarioReg").addEventListener("input", checarMatricula);
 $("usuarioOk").addEventListener("click", () => {
-  const reg = $("usuarioReg").value.trim(), p = checarMatricula();
-  const semEfetivo = todasPessoas().length === 0;
+  const reg = $("usuarioReg").value.trim(), c = $("canteiroSel").value;
+  if (!LOCAL && !c) { toast("Escolha o seu canteiro"); return; }
+  if (!LOCAL && !efetivoDoCanteiro(c)) { toast(navigator.onLine ? "Aguarde: baixando o efetivo do canteiro" : "Sem internet: conecte para baixar o efetivo do canteiro"); return; }
   if (!reg) { toast("Digite a sua matrícula"); return; }
-  if (!p && !semEfetivo) { toast("Matrícula não encontrada. Confira o número ou toque em Atualizar efetivo."); return; }
+  const p = checarMatricula(), semEfetivo = LOCAL && todasPessoas().length === 0;
+  if (!p && !semEfetivo) { toast(`Matrícula não encontrada no efetivo de ${c}. Confira o número e o canteiro.`); return; }
   const nome = p ? p.n : $("usuarioNome").value.trim().toUpperCase();
   if (!nome) { toast("Digite o seu nome"); return; }
+  const mudouCanteiro = norm(c) !== norm(canteiro);
   usuario = { reg: p ? String(p.r) : reg, nome, funcao: p ? (p.f || "") : "" };
-  gravar(K_USUARIO, usuario);
+  canteiro = c; gravar(K_USUARIO, usuario); gravar(K_CANTEIRO, canteiro);
+  // rascunho de outro canteiro (ou de um encarregado que não é deste canteiro) começa em branco
+  if (mudouCanteiro || (state.responsavelReg && !acharEnc(state.responsavelReg))) { state = blank(); editingId = null; }
   const enc = acharEnc(usuario.reg);
-  if (enc && !state.responsavelReg) { aplicarEncarregado(enc); salvarRascunho(); renderForm(); }
-  renderUsuario(); toast("Pronto, " + nome.split(" ")[0] + "!");
+  if (enc && !state.responsavelReg) aplicarEncarregado(enc);
+  salvarRascunho(); renderEfetivo(); renderForm();
+  toast("Pronto, " + nome.split(" ")[0] + "!" + (canteiro ? " Canteiro " + canteiro + "." : ""));
 });
 function rodapePdf(rec, acao) {
   const quem = rec.preenchidoPor ? `Preenchido por ${rec.preenchidoPor.nome} (${rec.preenchidoPor.reg})` : "";
@@ -769,7 +825,7 @@ function blank(prev) {
     foraHoje: [],
     data: hoje(), controle: "",
     responsavel: prev?.responsavel || "", responsavelReg: prev?.responsavelReg || "", obra: prev?.obra || "",
-    equipeNome: prev?.equipeNome || "", canteiro: prev?.canteiro || "", lt: prev?.lt || "",
+    equipeNome: prev?.equipeNome || "", canteiro: canteiro || prev?.canteiro || "", lt: prev?.lt || "",
     atividade: prev?.atividade || "", atividades: [], outraAtv: "",
     hChegPiq: "", hSaiPiq: "", hChegCant: "", climaManha: "", climaTarde: "", acesso: "", ddsSeg: "", ddsMA: "",
     equipe: eqPrev.map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
@@ -786,7 +842,7 @@ function aplicarEncarregado(enc) {
   const pessoas = [enc, ...(enc.m || [])];
   Object.assign(state, {
     responsavel: enc.n, responsavelReg: String(enc.r), obra: enc.o || "", equipeNome: enc.e || "",
-    canteiro: enc.c || cfg.canteiro || "", lt: cfg.lt || "",
+    canteiro: canteiro || enc.c || cfg.canteiro || "", lt: cfg.lt || "",
     equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "Presente", obs: "" })), foraHoje: [],
     veiculos: veiculosDe(pessoas)
   });
@@ -804,7 +860,7 @@ function renderForm() {
   $("infoEquipe").hidden = !state.responsavel;
   $("infoEq").textContent = [state.obra, state.equipeNome].filter(Boolean).join(" · ") || "-";
   $("infoCant").textContent = state.canteiro || "-";
-  $("subtitulo").textContent = state.lt || "Grande Sertão";
+  $("subtitulo").textContent = (state.lt || "Grande Sertão") + (canteiro ? " · " + canteiro : "");
   $("atividade").value = state.atividade || "";
   renderOpcoes();
   document.querySelectorAll(".seg").forEach(el => {
@@ -1014,7 +1070,7 @@ async function sincronizar() {
   return n;
 }
 function validar(soPdf) {
-  if (!soPdf && !usuario) { toast("Antes, informe a sua matrícula no topo"); window.scrollTo(0, 0); return false; }
+  if (!soPdf && !entrou()) { toast("Antes, escolha o canteiro e informe a sua matrícula"); renderUsuario(); window.scrollTo(0, 0); return false; }
   if (!state.data) { toast("Preencha a data"); $("data").focus(); return false; }
   if (!state.responsavel.trim()) { toast("Escolha o encarregado"); return false; }
   if (!soPdf && !state.atividade) { toast("Escolha a atividade"); $("atividade").focus(); return false; }
@@ -1025,6 +1081,7 @@ $("saveBtn").addEventListener("click", async () => {
   if (!validar()) return;
   const id = editingId || idParte(state);
   const ajustes = calcularAjustes(state, id);
+  if (canteiro) state.canteiro = canteiro;
   const rec = JSON.parse(JSON.stringify({ ...state, ajustes, preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
   const pend = (ler(K_AJ, []) || []).filter(p => p.parteId !== id);
   if (ajustes.length) pend.push({ parteId: id, ajustes, enviada: false });
@@ -1070,13 +1127,14 @@ $("filaList").addEventListener("click", e => {
 
 /* ---------- início ---------- */
 limparFila(); renderEfetivo(); renderForm(); renderFila(); atualizarRede();
-window.addEventListener("online", () => { atualizarRede(); sincronizar(); baixarEfetivo(false); });
+window.addEventListener("online", () => { atualizarRede(); sincronizar(); if (canteiro) baixarEfetivo(false); else baixarCanteiros(); });
 window.addEventListener("offline", atualizarRede);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
 setInterval(sincronizar, 60000);
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => { });
 sincronizar();
-baixarEfetivo(false); // sempre que abrir com internet
+if (canteiro) baixarEfetivo(false); // sempre que abrir com internet, só o canteiro deste celular
+if (!entrou()) baixarCanteiros();
 
 </script>
 </body>
