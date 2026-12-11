@@ -228,6 +228,7 @@ optgroup{font-weight:700}
     <div class="add-form" id="addPessoaForm">
       <input type="text" id="buscaPessoa" list="listaPessoas" placeholder="Nome ou matrícula">
       <datalist id="listaPessoas"></datalist>
+      <datalist id="listaPlacas"></datalist>
       <div class="grid">
         <input type="text" id="novoReg" placeholder="Matrícula" inputmode="numeric">
         <input type="text" id="novaFuncao" placeholder="Função">
@@ -508,7 +509,7 @@ const PDFParte = (function () {
       return yy + 6;
     }
     function linhaVeic(yy, i, v, h) {
-      let xx = M; const vals = [String(i + 1).padStart(2, "0"), v && v.descricao, v && v.placa, v && v.chega, v && v.saida, v && v.obs];
+      let xx = M; const vals = [String(i + 1).padStart(2, "0"), v && v.descricao, v && v.placa, v && v.chega, v && v.saida, v && [v.operador ? "Op.: " + v.operador : "", v.obs].filter(Boolean).join(" - ")];
       vals.forEach((t, j) => { d.rect(xx, yy, cv[j], h, { lw: 0.15 }); d.texto(t || "", [0, 2, 3, 4].includes(j) ? xx + cv[j] / 2 : xx + 1, yy + h - 1, { size: 5.8, align: [0, 2, 3, 4].includes(j) ? "c" : "l", maxW: cv[j] - 2 }); xx += cv[j]; });
     }
     y = cabVeic(y);
@@ -676,7 +677,7 @@ function veiculosDe(pessoas) {
   pessoas.forEach(p => String(p.v || "").split("|").map(s => s.trim()).filter(Boolean).forEach(item => {
     const i = item.lastIndexOf("/"); const descricao = (i > 0 ? item.slice(0, i) : item).trim(), placa = (i > 0 ? item.slice(i + 1) : "").trim();
     const chave = norm(placa || descricao); if (vistos.has(chave)) return; vistos.add(chave);
-    out.push({ descricao, placa, chega: "", saida: "", obs: "" });
+    out.push({ descricao, placa, chega: "", saida: "", obs: "", operador: p.n || "", operadorReg: p.r ? String(p.r) : "" });
   }));
   return out;
 }
@@ -687,7 +688,7 @@ async function baixarEfetivo(manual) {
     const r = await comPrazo(fetch(SCRIPT_URL + "?acao=efetivo&chave=" + encodeURIComponent(CHAVE)), 30000);
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || "falha");
-    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [] };
+    efetivo = { atualizado: j.atualizado, recebido: new Date().toISOString(), obras: j.obras || {}, encarregados: j.encarregados || [], pessoas: j.pessoas || [], frota: j.frota || [] };
     gravar(K_EFETIVO, efetivo);
     gravar(K_AJ, (ler(K_AJ, []) || []).filter(p => !p.enviada)); // os já enviados já estão na composição
     recalcular(); renderEfetivo(); renderEquipe();
@@ -707,6 +708,7 @@ function renderEfetivo() {
   $("efetivoInfo").textContent = temLista
     ? `Efetivo de ${efetivo.atualizado ? agoraBr(efetivo.atualizado) : "data desconhecida"}, guardado neste aparelho.`
     : (LOCAL ? "Envio não configurado: digite o nome do encarregado." : "Abra o app com internet e toque em Atualizar efetivo para carregar os encarregados e as equipes.");
+  $("listaPlacas").innerHTML = ((efetivo && efetivo.frota) || []).map(x => `<option value="${esc(x.p)}">${esc(x.d)} · ${esc(x.o)}</option>`).join("");
   $("listaPessoas").innerHTML = todasPessoas().map(p => `<option value="${esc(p.n)} - ${esc(p.r)}">`).join("");
   renderUsuario();
 }
@@ -771,7 +773,7 @@ function blank(prev) {
     atividade: prev?.atividade || "", atividades: [], outraAtv: "",
     hChegPiq: "", hSaiPiq: "", hChegCant: "", climaManha: "", climaTarde: "", acesso: "", ddsSeg: "", ddsMA: "",
     equipe: eqPrev.map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
-    veiculos: (prev?.veiculos || []).map(v => ({ descricao: v.descricao, placa: v.placa, chega: "", saida: "", obs: "" })),
+    veiculos: (prev?.veiculos || []).map(v => ({ descricao: v.descricao, placa: v.placa, chega: "", saida: "", obs: "", operador: v.operador || "", operadorReg: v.operadorReg || "" })),
     producao: ""
   };
 }
@@ -818,6 +820,7 @@ function renderOpcoes() {
     : `<p class="empty">Escolha a atividade para ver as opções.</p>`;
 }
 function renderEquipe() {
+  if (document.querySelector("#veiculos select")) setTimeout(renderVeiculos, 0);
   const pres = state.equipe.filter(p => p.status === "Presente").length;
   $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` : "";
   const base = state.responsavelReg ? equipeBase(state.responsavelReg, editingId) : null;
@@ -838,7 +841,8 @@ function renderVeiculos() {
     <div class="vehicle" data-vi="${i}">
       <div class="v-top">Item ${i + 1}<button type="button" class="icon-btn" data-remove-v="${i}">Remover</button></div>
       <label class="f full">Descrição<input type="text" data-vf="descricao" value="${esc(v.descricao)}" placeholder="Ex.: Caminhão carroceria"></label>
-      <label class="f">Placa<input type="text" data-vf="placa" value="${esc(v.placa)}" style="text-transform:uppercase"></label>
+      <label class="f full">Operador<select data-vf="operador">${opcoesOperador(v)}</select></label>
+      <label class="f">Placa<input type="text" data-vf="placa" value="${esc(v.placa)}" list="listaPlacas" autocomplete="off" style="text-transform:uppercase"></label>
       <label class="f">Observação<input type="text" data-vf="obs" value="${esc(v.obs)}"></label>
       <label class="f">Chegada<input type="time" data-vf="chega" value="${esc(v.chega)}"></label>
       <label class="f">Saída<input type="time" data-vf="saida" value="${esc(v.saida)}"></label>
@@ -918,11 +922,29 @@ $("confirmPessoa").addEventListener("click", () => {
   ["buscaPessoa", "novoReg", "novaFuncao"].forEach(id => $(id).value = ""); $("soHojeChk").checked = false;
   $("addPessoaForm").classList.remove("open"); renderEquipe(); salvarRascunho();
 });
-$("addVeiculo").addEventListener("click", () => { state.veiculos.push({ descricao: "", placa: "", chega: "", saida: "", obs: "" }); renderVeiculos(); salvarRascunho(); });
-$("veiculos").addEventListener("input", e => {
+$("addVeiculo").addEventListener("click", () => { state.veiculos.push({ descricao: "", placa: "", chega: "", saida: "", obs: "", operador: "", operadorReg: "" }); renderVeiculos(); salvarRascunho(); });
+const placaN = p => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function opcoesOperador(v) {
+  const ops = state.equipe.filter(p => p.nome).map(p => ({ k: p.reg ? "r:" + p.reg : "n:" + p.nome, n: p.nome }));
+  const atual = v.operadorReg ? "r:" + v.operadorReg : v.operador ? "n:" + v.operador : "";
+  if (atual && !ops.some(o => o.k === atual)) ops.unshift({ k: atual, n: v.operador + " (fora da equipe)" });
+  return `<option value="">Sem operador</option>` + ops.map(o => `<option value="${esc(o.k)}"${o.k === atual ? " selected" : ""}>${esc(o.n)}</option>`).join("");
+}
+function aoMudarVeiculo(e) {
   const row = e.target.closest("[data-vi]"), f = e.target.dataset.vf; if (!row || !f) return;
-  state.veiculos[+row.dataset.vi][f] = f === "placa" ? e.target.value.toUpperCase() : e.target.value; salvarRascunho();
-});
+  const v = state.veiculos[+row.dataset.vi];
+  if (f === "operador") {
+    const k = e.target.value, p = k.startsWith("r:") ? state.equipe.find(x => String(x.reg) === k.slice(2)) : state.equipe.find(x => x.nome === k.slice(2));
+    if (p) { v.operador = p.nome; v.operadorReg = p.reg || ""; } else if (!k) { v.operador = ""; v.operadorReg = ""; }
+  } else v[f] = f === "placa" ? e.target.value.toUpperCase() : e.target.value;
+  if (f === "placa" && e.type === "change") { // placa da frota: preenche descrição e operador
+    const fr = ((efetivo && efetivo.frota) || []).find(x => placaN(x.p) === placaN(v.placa));
+    if (fr) { v.placa = fr.p; if (!v.descricao) v.descricao = fr.d; if (!v.operador) { v.operador = fr.o; v.operadorReg = String(fr.r || ""); } renderVeiculos(); }
+  }
+  salvarRascunho();
+}
+$("veiculos").addEventListener("input", aoMudarVeiculo);
+$("veiculos").addEventListener("change", aoMudarVeiculo);
 $("veiculos").addEventListener("click", e => { const r = e.target.closest("[data-remove-v]"); if (r) { state.veiculos.splice(+r.dataset.removeV, 1); renderVeiculos(); salvarRascunho(); } });
 
 function mostrarAba(h) {
