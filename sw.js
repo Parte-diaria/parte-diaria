@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem sinal.
 // Ao mudar o index.html, troque a versão abaixo para os celulares pegarem a nova.
-const VERSAO = "parte-diaria-v8";
+const VERSAO = "parte-diaria-v9";
 const LOCAIS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const EXTERNOS = [
   "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap"

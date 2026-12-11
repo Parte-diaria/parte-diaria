@@ -283,12 +283,20 @@ optgroup{font-weight:700}
 <div id="viewPlan" hidden>
   <section class="block" id="planEntrar">
     <h2>Planejamento do canteiro</h2>
-    <p class="empty" style="margin-top:0">Envio da composição das equipes (toda sexta-feira). Use o código de acesso do seu canteiro. Precisa de internet.</p>
+    <p class="empty" style="margin-top:0">Envio da composição das equipes (toda sexta-feira). Entre com a senha do seu canteiro (no primeiro acesso, a senha padrão que o responsável passou). Precisa de internet.</p>
     <label class="f">Canteiro<select id="planCanteiro"></select></label>
     <label class="f" style="margin-top:10px">Sua matrícula<input type="text" id="planReg" inputmode="numeric" autocomplete="off"></label>
-    <label class="f" style="margin-top:10px">Código de acesso do canteiro<input type="password" id="planCodigo" inputmode="numeric" autocomplete="off"></label>
+    <label class="f" style="margin-top:10px">Senha do canteiro<input type="password" id="planCodigo" autocomplete="current-password"></label>
     <button type="button" class="btn primary" id="planEntrarBtn" style="width:100%;margin-top:12px">Entrar</button>
     <button type="button" class="add" id="planVoltar">Voltar para a parte diária</button>
+  </section>
+  <section class="block" id="planSenha" hidden>
+    <h2 id="planSenhaTit">Crie a senha do canteiro</h2>
+    <p class="empty" style="margin-top:0" id="planSenhaTxt">Este é o primeiro acesso com a senha padrão. Crie a senha que o planejamento deste canteiro vai usar daqui para a frente (mínimo 6 letras ou números).</p>
+    <label class="f">Nova senha<input type="password" id="planNova" autocomplete="new-password"></label>
+    <label class="f" style="margin-top:10px">Repita a nova senha<input type="password" id="planNova2" autocomplete="new-password"></label>
+    <button type="button" class="btn primary" id="planSenhaBtn" style="width:100%;margin-top:12px">Salvar senha</button>
+    <button type="button" class="add" id="planSenhaCancelar">Cancelar</button>
   </section>
   <section class="block" id="planPainel" hidden>
     <h2 id="planTitulo">Composição</h2>
@@ -298,6 +306,7 @@ optgroup{font-weight:700}
     <p class="empty" id="planArqInfo"></p>
     <div id="planPrevia"></div>
     <button type="button" class="btn primary" id="planGravar" style="width:100%;margin-top:12px" hidden>Gravar composição</button>
+    <button type="button" class="add" id="planTrocarSenha">Trocar a senha do canteiro</button>
     <button type="button" class="add" id="planSair">Sair do planejamento</button>
   </section>
 </div>
@@ -1240,7 +1249,7 @@ async function planPost(corpo, ms) {
   const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(Object.assign({ chave: CHAVE }, corpo)) }), ms || 60000);
   return await r.json();
 }
-const ERROS_PLAN = { codigo: "Código ou matrícula sem acesso a este canteiro.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
+const ERROS_PLAN = { codigo: "Senha ou matrícula sem acesso a este canteiro.", trocar_senha: "Crie a senha do canteiro antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
 function mostrarPlan() {
   $("viewForm").hidden = true; $("viewHist").hidden = true; $("viewPlan").hidden = false; $("bar").style.display = "none";
   $("tabForm").setAttribute("aria-pressed", false); $("tabHist").setAttribute("aria-pressed", false); window.scrollTo(0, 0);
@@ -1254,10 +1263,15 @@ function renderPlanCanteiros() {
   if (canteiros.includes(atual)) sel.value = atual;
   if (!$("planReg").value && usuario) $("planReg").value = usuario.reg;
 }
+let planTrocando = false;
 function renderPlan() {
-  const dentro = !!(plan && plan.ok);
-  $("planEntrar").hidden = dentro; $("planPainel").hidden = !dentro;
-  if (!dentro) return;
+  const dentro = !!(plan && plan.ok), senha = dentro && (plan.trocarSenha || planTrocando);
+  $("planEntrar").hidden = dentro; $("planSenha").hidden = !senha; $("planPainel").hidden = !dentro || senha;
+  $("planSenhaCancelar").hidden = !!(plan && plan.trocarSenha);
+  $("planSenhaTit").textContent = plan && plan.trocarSenha ? "Crie a senha do canteiro" : "Trocar a senha do canteiro";
+  $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o primeiro acesso com a senha padrão. Crie a senha que o planejamento deste canteiro vai usar daqui para a frente (mínimo 6 letras ou números)."
+    : "A senha nova vale para todo o planejamento deste canteiro (mínimo 6 letras ou números).";
+  if (!dentro || senha) return;
   $("planTitulo").textContent = "Composição · " + plan.canteiro;
   const u = plan.ultimo;
   $("planQuem").innerHTML = `Entrou como <b>${esc(plan.nome || plan.matricula)}</b> (${esc(plan.matricula)})${plan.admin ? " · acesso geral" : ""} · último envio: ${u ? `<b>${esc(agoraBr(u.data))}</b> por ${esc(u.nome)}` : "nenhum pelo app"}`;
@@ -1266,7 +1280,7 @@ function renderPlan() {
 }
 $("planEntrarBtn").addEventListener("click", async () => {
   const c = $("planCanteiro").value, reg = $("planReg").value.trim(), cod = $("planCodigo").value.trim();
-  if (!c || !reg || !cod) { toast("Preencha canteiro, matrícula e código"); return; }
+  if (!c || !reg || !cod) { toast("Preencha canteiro, matrícula e senha"); return; }
   const b = $("planEntrarBtn"); b.disabled = true; b.textContent = "Entrando…";
   try {
     const j = await planPost({ acao: "plan_entrar", canteiro: c, codigo: cod, matricula: reg });
@@ -1277,7 +1291,23 @@ $("planEntrarBtn").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
 $("planVoltar").addEventListener("click", () => mostrarAba(false));
-$("planSair").addEventListener("click", () => { plan = null; planArq = null; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } $("planPrevia").innerHTML = ""; $("planArqInfo").textContent = ""; $("planArquivo").value = ""; $("planGravar").hidden = true; renderPlan(); });
+$("planTrocarSenha").addEventListener("click", () => { planTrocando = true; renderPlan(); $("planNova").focus(); });
+$("planSenhaCancelar").addEventListener("click", () => { planTrocando = false; $("planNova").value = $("planNova2").value = ""; renderPlan(); });
+$("planSenhaBtn").addEventListener("click", async () => {
+  const n1 = $("planNova").value.trim(), n2 = $("planNova2").value.trim();
+  if (n1.length < 6 || n1 === "123456") { toast(ERROS_PLAN.senha_fraca); return; }
+  if (n1 !== n2) { toast("As duas senhas não estão iguais"); return; }
+  const b = $("planSenhaBtn"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    const j = await planPost({ acao: "plan_senha", canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula, nova: n1 });
+    if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
+    plan.codigo = n1; plan.trocarSenha = false; planTrocando = false; $("planNova").value = $("planNova2").value = "";
+    try { sessionStorage.setItem(K_PLAN, JSON.stringify(plan)); } catch (e) { }
+    renderPlan(); toast("Senha do canteiro " + plan.canteiro + " salva. Use ela nos próximos acessos.");
+  } catch (e) { toast(e.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : e.message); }
+  finally { b.disabled = false; b.textContent = "Salvar senha"; }
+});
+$("planSair").addEventListener("click", () => { plan = null; planArq = null; planTrocando = false; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } $("planPrevia").innerHTML = ""; $("planArqInfo").textContent = ""; $("planArquivo").value = ""; $("planGravar").hidden = true; renderPlan(); });
 function listaPlan(titulo, itens, fmt, aberta) {
   if (!itens || !itens.length) return "";
   return `<details class="plan-lista"${aberta ? " open" : ""}><summary>${esc(titulo)} (${itens.length})</summary><ul>${itens.map(x => `<li>${fmt(x)}</li>`).join("")}</ul></details>`;
