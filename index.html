@@ -157,6 +157,7 @@ body.sem-login #bar{display:none!important}
 .plan-alerta li{margin:3px 0}
 .plan-erro{background:color-mix(in srgb,var(--danger) 14%,var(--surface));color:var(--danger);border-radius:10px;padding:8px 12px;margin:8px 0}
 .plan-ok{color:var(--primary);font-weight:600}
+.plan-sub{font-size:1rem;margin:16px 0 4px;color:var(--ink)}
 
 select{font:inherit;font-size:16px}
 optgroup{font-weight:700}
@@ -302,7 +303,9 @@ optgroup{font-weight:700}
     <h2 id="planTitulo">Composição</h2>
     <p class="usuario-linha" id="planQuem"></p>
     <div class="plan-cards" id="planResumo"></div>
-    <label class="f" style="margin-top:12px">Arquivo da composição da semana (Excel .xlsx ou .csv)<input type="file" id="planArquivo" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+    <p class="empty" style="margin:12px 0 4px">Envie os dois arquivos da semana (Excel .xlsx ou .csv). Se o efetivo e a frota estiverem no mesmo Excel, em abas diferentes, basta escolher ele no 1.</p>
+    <label class="f">1. Composição de efetivo<input type="file" id="planArquivo" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+    <label class="f" style="margin-top:10px">2. Composição de frota<input type="file" id="planArqFrota" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
     <p class="empty" id="planArqInfo"></p>
     <div id="planPrevia"></div>
     <button type="button" class="btn primary" id="planGravar" style="width:100%;margin-top:12px" hidden>Gravar composição</button>
@@ -1240,9 +1243,24 @@ function tabelaComposicao(abas) {
   return melhor;
 }
 
+// aba com o cabeçalho PLACA (composição de frota); devolve cabeçalho e linhas
+const nCab = x => norm(x).replace(/\s*\/\s*/g, "/").replace(/_/g, " ");
+const CAB_PLACA = ["PLACA", "PLACA/PREFIXO", "PREFIXO", "TAG", "PATRIMONIO"];
+function tabelaFrota(abas, exceto) {
+  let melhor = null;
+  abas.forEach(a => {
+    if (a.nome === exceto) return;
+    const h = a.linhas.slice(0, 20).findIndex(l => l.some(x => CAB_PLACA.includes(nCab(x)))); if (h < 0) return;
+    const cab = a.linhas[h].map(x => String(x ?? "").trim()), iP = cab.findIndex(x => CAB_PLACA.includes(nCab(x)));
+    const linhas = a.linhas.slice(h + 1).filter(l => String(l[iP] ?? "").trim()).map(l => cab.map((_, j) => l[j] ?? ""));
+    if (!melhor || linhas.length > melhor.linhas.length) melhor = { aba: a.nome, cab, linhas };
+  });
+  return melhor;
+}
+
 /* ---------- planejamento do canteiro: envio semanal da composição ---------- */
 const K_PLAN = "pd2.plan";
-let plan = (() => { try { return JSON.parse(sessionStorage.getItem(K_PLAN)); } catch (e) { return null; } })(), planArq = null;
+let plan = (() => { try { return JSON.parse(sessionStorage.getItem(K_PLAN)); } catch (e) { return null; } })(), planArq = null, planFrota = null, planFrotaAuto = false;
 async function planPost(corpo, ms) {
   if (LOCAL) throw new Error("Envio não configurado no app");
   if (!navigator.onLine) throw new Error("Sem internet agora");
@@ -1307,17 +1325,20 @@ $("planSenhaBtn").addEventListener("click", async () => {
   } catch (e) { toast(e.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : e.message); }
   finally { b.disabled = false; b.textContent = "Salvar senha"; }
 });
-$("planSair").addEventListener("click", () => { plan = null; planArq = null; planTrocando = false; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } $("planPrevia").innerHTML = ""; $("planArqInfo").textContent = ""; $("planArquivo").value = ""; $("planGravar").hidden = true; renderPlan(); });
+function limparArquivosPlan() { planArq = null; planFrota = null; planFrotaAuto = false; $("planPrevia").innerHTML = ""; $("planArqInfo").innerHTML = ""; $("planArquivo").value = ""; $("planArqFrota").value = ""; $("planGravar").hidden = true; }
+$("planSair").addEventListener("click", () => { plan = null; planTrocando = false; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } limparArquivosPlan(); renderPlan(); });
 function listaPlan(titulo, itens, fmt, aberta) {
   if (!itens || !itens.length) return "";
   return `<details class="plan-lista"${aberta ? " open" : ""}><summary>${esc(titulo)} (${itens.length})</summary><ul>${itens.map(x => `<li>${fmt(x)}</li>`).join("")}</ul></details>`;
 }
-function renderPrevia(pv, gravado) {
-  const t = pv.totais || {}, pes = x => `${esc(x.n)} <small>(${esc(x.r)})</small>`;
+function renderPrevia(pv, gravado, fr) {
+  const t = pv.totais || {}, pes = x => `${esc(x.n)} <small>(${esc(x.r)})</small>`, ft = (fr && fr.totais) || {};
+  const erros = (pv.erros || []).concat((fr && fr.erros) || []);
   let h = "";
-  if (pv.erros && pv.erros.length) h += `<div class="plan-erro"><b>Não dá para gravar:</b><ul>${pv.erros.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  if (erros.length) h += `<div class="plan-erro"><b>Não dá para gravar:</b><ul>${erros.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   if (gravado) h += `<p class="plan-ok">Composição gravada: ${gravado.pessoas} pessoas, ${gravado.encarregados} encarregados, ${gravado.veiculos} veículos. Os celulares recebem ao abrir com internet.</p>`;
-  else if (!(pv.erros && pv.erros.length)) h += `<p><b>Prévia:</b> ${t.ativos} pessoas ativas no arquivo (antes ${t.antes}), ${t.encarregados} encarregados, ${t.veiculos} veículos. Nada foi gravado ainda.</p>`;
+  else if (!erros.length) h += `<p><b>Prévia:</b> efetivo com ${t.ativos} pessoas ativas (antes ${t.antes}) e ${t.encarregados} encarregados; frota com ${ft.veiculos} veículos ativos (antes ${ft.antes}). Nada foi gravado ainda.</p>`;
+  h += `<h3 class="plan-sub">Efetivo</h3>`;
   if (pv.alertas && pv.alertas.length) h += `<div class="plan-alerta"><b>Confira:</b><ul>${pv.alertas.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   h += listaPlan("Entram no canteiro", pv.entram, x => `${pes(x)} · ${esc(x.f)}${x.resp ? " → " + esc(x.resp) : ""}`);
   h += listaPlan("Saem do canteiro", pv.saem, x => `${pes(x)}${x.resp ? " · era de " + esc(x.resp) : ""}`, pv.saem && pv.saem.length <= 15);
@@ -1327,29 +1348,64 @@ function renderPrevia(pv, gravado) {
   h += listaPlan("Sem responsável", pv.semResp, x => `${pes(x)} · ${esc(x.f)}`, true);
   h += listaPlan("Responsáveis que não estão no arquivo", pv.respDesconhecido, x => `${esc(x.n)} · ${x.pessoas} pessoa${x.pessoas > 1 ? "s" : ""}`, true);
   h += listaPlan("Mudanças feitas no app que o arquivo desfaz", pv.desfaz, x => `${pes(x)}: no app ${esc(x.app)}; no arquivo ${esc(x.arquivo)}`, true);
+  if (fr && !(fr.erros && fr.erros.length && !fr.totais.veiculos)) {
+    const vei = x => `<b>${esc(x.p)}</b> ${esc(x.d || "")}${x.op ? " · " + esc(x.op) : ""}`;
+    h += `<h3 class="plan-sub">Frota</h3>`;
+    if (fr.alertas && fr.alertas.length) h += `<div class="plan-alerta"><b>Confira:</b><ul>${fr.alertas.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+    h += listaPlan("Veículos que entram", fr.entram, vei);
+    h += listaPlan("Veículos que saem", fr.saem, vei, fr.saem && fr.saem.length <= 15);
+    h += listaPlan("Trocam de operador", fr.trocaOp, x => `<b>${esc(x.p)}</b> ${esc(x.d || "")}: ${esc(x.de)} → <b>${esc(x.para)}</b>`, true);
+    h += listaPlan("Também na frota de outro canteiro", fr.repetidos, x => `${vei(x)} · está em <b>${esc(x.cant)}</b>`, true);
+    h += listaPlan("Placas repetidas no arquivo (ficou a 1ª linha)", fr.duplicados, vei, true);
+    h += listaPlan("Sem operador", fr.semOp, vei, true);
+    h += listaPlan("Operador fora da composição de efetivo", fr.opFora, vei, true);
+    h += listaPlan("Operador com mais de um veículo", fr.variosVeic, x => `${esc(x.op)}: ${esc(x.placas)}`);
+  }
   $("planPrevia").innerHTML = h;
 }
-$("planArquivo").addEventListener("change", async e => {
-  const f = e.target.files[0]; planArq = null; $("planGravar").hidden = true; $("planPrevia").innerHTML = ""; if (!f) return;
-  const info = $("planArqInfo"); info.textContent = "Lendo o arquivo…";
+function infoArquivos(msg) {
+  const linha = (n, t, extra) => `<div>${n}. ${t ? `<b>${esc(t.nome)}</b> · aba ${esc(t.aba)}: ${t.linhas.length} linhas${extra || ""}` : `<span style="color:var(--danger)">falta escolher</span>`}</div>`;
+  $("planArqInfo").innerHTML = linha(1, planArq) + linha(2, planFrota, planFrotaAuto ? " (achada no mesmo Excel do efetivo)" : "") + (msg ? `<div>${esc(msg)}</div>` : "");
+}
+async function conferirArquivos() {
+  $("planGravar").hidden = true; $("planPrevia").innerHTML = "";
+  if (!planArq || !planFrota) { infoArquivos(); return; }
+  infoArquivos("Conferindo com a planilha…");
   try {
-    const tab = tabelaComposicao(await lerPlanilha(f));
-    if (!tab) { info.textContent = "Não achei a coluna MATRICULA nas primeiras linhas do arquivo."; return; }
-    info.textContent = `${f.name} · aba ${tab.aba}: ${tab.linhas.length} linhas. Conferindo com a planilha…`;
-    const j = await planPost({ acao: "plan_previa", canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula, cab: tab.cab, linhas: tab.linhas }, 120000);
+    const j = await planPost({ acao: "plan_previa", canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula, cab: planArq.cab, linhas: planArq.linhas, frotaCab: planFrota.cab, frotaLinhas: planFrota.linhas }, 120000);
     if (!j.previa) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
-    planArq = tab; renderPrevia(j.previa);
-    info.textContent = `${f.name} · aba ${tab.aba}: ${tab.linhas.length} linhas.`;
-    $("planGravar").hidden = !j.ok;
-  } catch (err) { info.textContent = "Não foi possível conferir o arquivo: " + (err.message === "tempo" ? "sem resposta da planilha." : err.message); }
+    renderPrevia(j.previa, null, j.frota); infoArquivos(); $("planGravar").hidden = !j.ok;
+  } catch (err) { infoArquivos("Não foi possível conferir: " + (err.message === "tempo" ? "sem resposta da planilha." : err.message)); }
+}
+$("planArquivo").addEventListener("change", async e => {
+  const f = e.target.files[0]; planArq = null; if (planFrotaAuto) { planFrota = null; planFrotaAuto = false; }
+  if (!f) { conferirArquivos(); return; }
+  infoArquivos("Lendo o arquivo de efetivo…");
+  try {
+    const abas = await lerPlanilha(f), tab = tabelaComposicao(abas);
+    if (!tab) { infoArquivos("O arquivo de efetivo não tem a coluna MATRICULA nas primeiras linhas."); return; }
+    planArq = Object.assign(tab, { nome: f.name });
+    if (!planFrota) { const fr = tabelaFrota(abas, tab.aba); if (fr) { planFrota = Object.assign(fr, { nome: f.name }); planFrotaAuto = true; } }
+    conferirArquivos();
+  } catch (err) { infoArquivos("Não foi possível ler o arquivo: " + err.message); }
+});
+$("planArqFrota").addEventListener("change", async e => {
+  const f = e.target.files[0]; planFrota = null; planFrotaAuto = false;
+  if (!f) { conferirArquivos(); return; }
+  infoArquivos("Lendo o arquivo de frota…");
+  try {
+    const fr = tabelaFrota(await lerPlanilha(f));
+    if (!fr) { infoArquivos("O arquivo de frota não tem a coluna PLACA (ou PREFIXO/TAG) nas primeiras linhas."); return; }
+    planFrota = Object.assign(fr, { nome: f.name }); conferirArquivos();
+  } catch (err) { infoArquivos("Não foi possível ler o arquivo: " + err.message); }
 });
 $("planGravar").addEventListener("click", async () => {
-  if (!planArq || !confirm(`Gravar esta composição como a atual de ${plan.canteiro}? A composição de agora fica guardada como cópia no Drive.`)) return;
+  if (!planArq || !planFrota || !confirm(`Gravar esta composição de efetivo e de frota como a atual de ${plan.canteiro}? As de agora ficam guardadas como cópia no Drive.`)) return;
   const b = $("planGravar"); b.disabled = true; b.textContent = "Gravando… (pode levar 1 a 2 minutos)";
   try {
-    const j = await planPost({ acao: "plan_gravar", canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula, cab: planArq.cab, linhas: planArq.linhas }, 330000);
+    const j = await planPost({ acao: "plan_gravar", canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula, cab: planArq.cab, linhas: planArq.linhas, frotaCab: planFrota.cab, frotaLinhas: planFrota.linhas }, 330000);
     if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
-    renderPrevia(j.previa, j.gravado); b.hidden = true; planArq = null; $("planArquivo").value = "";
+    renderPrevia(j.previa, j.gravado, j.frota); b.hidden = true; planArq = null; planFrota = null; planFrotaAuto = false; $("planArquivo").value = ""; $("planArqFrota").value = ""; $("planArqInfo").innerHTML = "";
     plan.resumo = { pessoas: j.gravado.pessoas, encarregados: j.gravado.encarregados, veiculos: j.gravado.veiculos }; plan.ultimo = { data: new Date().toISOString(), nome: plan.nome || plan.matricula };
     try { sessionStorage.setItem(K_PLAN, JSON.stringify(plan)); } catch (e) { }
     renderPlan(); toast("Composição de " + plan.canteiro + " gravada");
