@@ -286,7 +286,7 @@ optgroup{font-weight:700}
     </label>
     <p class="empty" style="margin:12px 0 6px">2. O que foi executado hoje: atividade, circuito e torres.</p>
     <div id="prodItens"></div>
-    <button type="button" class="add" id="addProd">Adicionar atividade executada</button>
+    <button type="button" class="add" id="addProd">+ Adicionar outra atividade executada</button>
     <label class="check" style="margin-top:10px"><input type="checkbox" id="semProducao"><span>Sem produção hoje (explique na observação)</span></label>
     <label class="f" style="margin-top:12px">3. Observação (obrigatória)<textarea id="producao" placeholder="Escreva o que for necessário: quantidades, ocorrências, motivo de não ter produção…"></textarea></label>
   </section>
@@ -1142,12 +1142,13 @@ function renderProducao() {
   const cfg = prodConfig(state.atividade);
   $("addProd").hidden = !!state.semProducao || !state.atividade;
   if (!state.atividade) { $("prodItens").innerHTML = `<p class="empty">Escolha primeiro a <b>Atividade</b> acima: as opções dependem dela.</p>`; return; }
+  if (!state.prod.length) state.prod.push(novoItemProd()); // já abre uma atividade pronta para escolher
   $("prodItens").innerHTML = state.prod.length ? state.prod.map((it, i) => {
     if (cfg.semTorre) { it.circ = ""; it.torres = []; }
     else if (!circs.includes(it.circ)) it.circ = circs.length === 1 ? "C1" : it.circ || "";
     const semTorre = cfg.semTorre, grade = semTorre ? "" : gradeTorres(i);
     return `<div class="prod-item" data-prod="${i}">
-      <div class="v-top">Atividade ${i + 1}<button type="button" class="icon-btn" data-remove-prod="${i}">Remover</button></div>
+      <div class="v-top">Atividade ${i + 1}${state.prod.length > 1 ? `<button type="button" class="icon-btn" data-remove-prod="${i}">Remover</button>` : ""}</div>
       <label class="f">Atividade executada<select data-pf="atv"><option value="">Escolha a atividade</option>${cfg.lista.map(a => `<option${a === it.atv ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
       ${semTorre ? `<p class="empty" style="margin:0">Atividade de canteiro: não pede circuito nem torre.</p>` : `<div><div class="lbl" style="font-size:.85rem;color:var(--muted);font-weight:500;margin-bottom:5px">Circuito</div>
         <div class="seg">${circs.map(c => `<button type="button" data-pc="${i}" data-v="${c}" aria-pressed="${it.circ === c}">${c}</button>`).join("")}</div></div>
@@ -1158,10 +1159,12 @@ function renderProducao() {
     </div>`;
   }).join("") : `<p class="empty">Nenhuma atividade lançada. Toque em "Adicionar atividade executada".</p>`;
 }
+function novoItemProd() {
+  const circs = circuitos(), cfg = prodConfig(state.atividade);
+  return { atv: cfg.lista.length === 1 ? cfg.lista[0] : "", circ: cfg.semTorre ? "" : circs.length === 1 ? "C1" : "", torres: [] };
+}
 $("addProd").addEventListener("click", () => {
-  const circs = circuitos();
-  const cfg = prodConfig(state.atividade);
-  state.prod.push({ atv: cfg.lista.length === 1 ? cfg.lista[0] : "", circ: cfg.semTorre ? "" : circs.length === 1 ? "C1" : "", torres: [] });
+  state.prod.push(novoItemProd());
   renderProducao(); salvarRascunho();
   const ult = $("prodItens").lastElementChild; if (ult) { ult.scrollIntoView({ block: "center", behavior: "smooth" }); ult.querySelector("select").focus(); }
 });
