@@ -1702,7 +1702,7 @@ async function planPost(corpo, ms) {
   const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(Object.assign({ chave: CHAVE }, corpo)) }), ms || 60000);
   return await r.json();
 }
-const ERROS_PLAN = { sem_admin: "Só o administrador pode mexer nos acessos.", proprio: "Você não pode bloquear nem tirar o seu próprio acesso de administrador.", email: "E-mail inválido.", codigo: "E-mail ou senha errados.", sem_acesso: "Seu e-mail não está liberado para o planejamento. Fale com o responsável.", trocar_senha: "Crie a sua senha antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
+const ERROS_PLAN = { sem_admin: "Só o administrador pode mexer nos acessos.", sem_admin_gestao: "Só o administrador vê a gestão dos canteiros.", proprio: "Você não pode bloquear nem tirar o seu próprio acesso de administrador.", email: "E-mail inválido.", codigo: "E-mail ou senha errados.", sem_acesso: "Seu e-mail não está liberado para o planejamento. Fale com o responsável.", trocar_senha: "Crie a sua senha antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
 function mostrarPlan() {
   $("viewForm").hidden = true; $("viewHist").hidden = true; $("viewPlan").hidden = false; $("bar").style.display = "none";
   $("tabForm").setAttribute("aria-pressed", false); $("tabHist").setAttribute("aria-pressed", false); window.scrollTo(0, 0);
@@ -1726,7 +1726,7 @@ function renderPlan() {
   $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o seu primeiro acesso, com a senha padrão. Crie a sua senha pessoal (mínimo 6 letras ou números). Ela vale para todos os canteiros."
     : "A senha nova é só sua e vale para todos os canteiros (mínimo 6 letras ou números).";
   $("planAdmin").hidden = !dentro || senha || !plan.admin;
-  $("planGestao").hidden = !dentro || senha;
+  $("planGestao").hidden = !dentro || senha || !plan.admin;
   if (dentro && !senha) prepararGestao();
   if (!dentro || senha) return;
   if (plan.admin && !admCarregado) carregarAcessos();
