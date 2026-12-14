@@ -230,14 +230,7 @@ optgroup{font-weight:700}
     <button type="button" class="add" id="atualizarEfetivo">Atualizar efetivo</button>
   </section>
 
-  <section class="block">
-    <h2>Atividade</h2>
-    <label class="f">Atividade
-      <select id="atividade"><option value="">Escolha a atividade</option></select>
-    </label>
-    <div class="checks" id="opcoes" style="margin-top:10px"></div>
-    <label class="f" style="margin-top:10px">Outra descrição<input type="text" id="outraAtv" placeholder="Deixe em branco se não houver"></label>
-  </section>
+  <div hidden><div class="checks" id="opcoes"></div><input type="text" id="outraAtv"></div>
 
   <section class="block">
     <h2>Horários</h2>
@@ -287,12 +280,15 @@ optgroup{font-weight:700}
   </section>
 
   <section class="block" id="blocoProducao">
-    <h2>Produção do dia</h2>
-    <p class="empty" style="margin-top:0">Para cada atividade feita hoje: escolha a atividade, o circuito e as torres executadas.</p>
+    <h2>Atividade e produção do dia</h2>
+    <label class="f">1. Atividade (frente de serviço)
+      <select id="atividade"><option value="">Escolha a atividade</option></select>
+    </label>
+    <p class="empty" style="margin:12px 0 6px">2. O que foi executado hoje: atividade, circuito e torres.</p>
     <div id="prodItens"></div>
     <button type="button" class="add" id="addProd">Adicionar atividade executada</button>
     <label class="check" style="margin-top:10px"><input type="checkbox" id="semProducao"><span>Sem produção hoje (explique na observação)</span></label>
-    <label class="f" style="margin-top:12px">Observação (obrigatória)<textarea id="producao" placeholder="Escreva o que for necessário: quantidades, ocorrências, motivo de não ter produção…"></textarea></label>
+    <label class="f" style="margin-top:12px">3. Observação (obrigatória)<textarea id="producao" placeholder="Escreva o que for necessário: quantidades, ocorrências, motivo de não ter produção…"></textarea></label>
   </section>
 </div>
 
@@ -1145,7 +1141,7 @@ function renderProducao() {
   if (state.semProducao) { $("prodItens").innerHTML = ""; return; }
   const cfg = prodConfig(state.atividade);
   $("addProd").hidden = !!state.semProducao || !state.atividade;
-  if (!state.atividade) { $("prodItens").innerHTML = `<p class="empty">Escolha primeiro a <b>Atividade</b> lá em cima: as opções da produção dependem dela.</p>`; return; }
+  if (!state.atividade) { $("prodItens").innerHTML = `<p class="empty">Escolha primeiro a <b>Atividade</b> acima: as opções dependem dela.</p>`; return; }
   $("prodItens").innerHTML = state.prod.length ? state.prod.map((it, i) => {
     if (cfg.semTorre) { it.circ = ""; it.torres = []; }
     else if (!circs.includes(it.circ)) it.circ = circs.length === 1 ? "C1" : it.circ || "";
@@ -1216,7 +1212,11 @@ $("tabForm").addEventListener("click", () => mostrarAba(false));
 $("tabHist").addEventListener("click", () => { renderFila(); mostrarAba(true); });
 
 /* ---------- PDF ---------- */
-function recPdf(rec) { return Object.assign({}, rec, { opcoes: OPCOES[rec.atividade] || [], producao: rec.prod || rec.semProducao ? textoProducao(rec) : rec.producao }); }
+function atvsDaProducao(rec) { return [...new Set((rec.prod || []).map(it => it.atv).filter(Boolean))]; }
+function recPdf(rec) {
+  const feitas = atvsDaProducao(rec), novo = !!(rec.prod && (rec.prod.length || rec.semProducao));
+  return Object.assign({}, rec, { opcoes: novo ? feitas : OPCOES[rec.atividade] || [], atividades: novo ? feitas : rec.atividades || [], outraAtv: novo ? "" : rec.outraAtv, producao: rec.prod || rec.semProducao ? textoProducao(rec) : rec.producao });
+}
 function nomePdf(rec) { return `Parte diaria ${rec.data || ""} ${String(rec.responsavel || "").split(" ")[0]}.pdf`; }
 $("pdfBtn").addEventListener("click", () => {
   if (!validar(true)) return;
@@ -1323,6 +1323,7 @@ $("saveBtn").addEventListener("click", async () => {
   const id = editingId || idParte(state);
   const ajustes = calcularAjustes(state, id);
   if (canteiro) state.canteiro = canteiro;
+  state.atividades = atvsDaProducao(state); state.outraAtv = "";
   const rec = JSON.parse(JSON.stringify({ ...state, ajustes, producaoTexto: textoProducao(state), producaoLinhas: linhasProducao(state), preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
   const pend = (ler(K_AJ, []) || []).filter(p => p.parteId !== id);
   if (ajustes.length) pend.push({ parteId: id, ajustes, enviada: false });
