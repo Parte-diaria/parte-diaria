@@ -165,6 +165,50 @@ body.sem-login #bar{display:none!important}
 .adm-acoes button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer}
 .chip.adm{background:var(--primary);color:var(--primary-ink)}
 .chip.bloq{background:var(--danger);color:#fff}
+/* rascunho, pendências, fila */
+.autosave{margin:-4px 2px 10px;font-size:.8rem;color:var(--muted)}
+.autosave::before{content:"✓ ";color:var(--primary);font-weight:700}
+.aviso-box{border:2px solid var(--signal);background:var(--surface);border-radius:14px;padding:12px;margin-bottom:12px}
+.aviso-box p{margin:0 0 8px;font-weight:600}
+.aviso-box .acoes2{display:flex;gap:8px;flex-wrap:wrap}
+.faltas{border:2px solid var(--danger);background:var(--surface);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.faltas b{display:block;margin-bottom:6px;color:var(--danger)}
+.faltas ol{margin:0;padding-left:20px}
+.faltas li{margin:4px 0}
+.faltas button{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer;text-align:left}
+.chip.erro{background:var(--danger);color:#fff}
+.chip.indo{background:var(--primary);color:var(--primary-ink)}
+.fila-topo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.fila-topo input{flex:1;min-width:140px}
+.erro-txt{font-size:.8rem;color:var(--danger);margin-top:2px}
+.eq-barra{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.eq-barra button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;padding:8px 12px;border-radius:999px;cursor:pointer}
+.eq-barra button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.eq-cont{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:.8rem}
+.eq-cont span{background:var(--bg);border-radius:999px;padding:3px 9px}
+#equipe.so-falta .person:not(.sem-status){display:none}
+/* conferência final */
+.modal-box.conf{max-height:88vh;overflow:auto;max-width:560px}
+.conf h3{margin:10px 0 4px;font-size:.92rem;color:var(--primary)}
+.conf ul{margin:0;padding-left:18px}
+.conf li{margin:2px 0;font-size:.9rem}
+.conf .linha{font-size:.9rem;margin:2px 0}
+.conf .mud{background:var(--bg);border-radius:10px;padding:8px 10px}
+/* gestão dos canteiros */
+.gtabs{margin-bottom:12px}
+.g-acoes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.g-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 12px}
+.ind-grid div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:.8rem;color:var(--muted)}
+.ind-grid b{display:block;font-size:1.3rem;color:var(--ink)}
+.cant-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+.cant-card .topo{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.cant-card .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0;text-align:center;font-size:.72rem;color:var(--muted)}
+.cant-card .nums b{display:block;font-size:1.05rem;color:var(--ink)}
+.hist-linha{border-bottom:1px solid var(--line);padding:8px 2px;font-size:.86rem}
+.hist-linha .t{font-weight:700}
+.hist-linha .m{color:var(--muted);font-size:.78rem}
+@media (max-width:420px){.g-filtros{grid-template-columns:1fr}.cant-card .nums{grid-template-columns:repeat(3,1fr)}}
 /* produção por torre */
 .prod-item{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
 .prod-item .v-top{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted);font-weight:600}
@@ -198,6 +242,9 @@ optgroup{font-weight:700}
 <div id="viewForm">
   <p class="net" id="net" role="status" hidden></p>
   <p class="status-line" id="editing"></p>
+  <p class="autosave" id="autosave" hidden></p>
+  <div class="aviso-box" id="rascunhoAviso" hidden></div>
+  <div class="faltas" id="faltas" hidden></div>
 
   <section class="block" id="blocoUsuario" hidden>
     <h2>Entrar</h2>
@@ -258,6 +305,11 @@ optgroup{font-weight:700}
 
   <section class="block">
     <h2>Equipe <span class="count" id="equipeCount"></span></h2>
+    <div class="eq-cont" id="eqCont"></div>
+    <div class="eq-barra" id="eqBarra" hidden>
+      <button type="button" id="eqTodos">Marcar quem falta como Presente</button>
+      <button type="button" id="eqSoFalta" aria-pressed="false">Mostrar só quem falta marcar</button>
+    </div>
     <div id="equipe"></div>
     <button type="button" class="add" id="addPessoaBtn">Adicionar pessoa</button>
     <div class="add-form" id="addPessoaForm">
@@ -295,6 +347,11 @@ optgroup{font-weight:700}
 <div id="viewHist" hidden>
   <section class="block">
     <h2>Neste aparelho</h2>
+    <div class="fila-topo">
+      <input type="search" id="filaBusca" placeholder="Buscar por data (dd/mm) ou encarregado" autocomplete="off">
+      <select id="filaSit"><option value="">Todas</option><option value="pend">Aguardando / com erro</option><option value="env">Enviadas</option></select>
+    </div>
+    <button type="button" class="btn primary" id="filaReenviar" style="width:100%;margin-bottom:10px" hidden>Enviar pendentes agora</button>
     <p class="empty" id="filaInfo"></p>
     <div id="filaList"></div>
   </section>
@@ -333,6 +390,37 @@ optgroup{font-weight:700}
     <button type="button" class="add" id="planTrocarSenha">Trocar a minha senha</button>
     <button type="button" class="add" id="planSair">Sair do planejamento</button>
   </section>
+  <section class="block" id="planGestao" hidden>
+    <h2>Gestão dos canteiros</h2>
+    <div class="seg gtabs" id="gTabs"><button type="button" data-g="painel" aria-pressed="true">Painel geral</button><button type="button" data-g="hist" aria-pressed="false">Histórico</button><button type="button" data-g="comp" aria-pressed="false">Comparar</button></div>
+    <div id="gPainel">
+      <div class="g-acoes"><button type="button" class="btn primary" id="gAtualizar">Atualizar painel</button><button type="button" class="btn ghost" id="gCsvPainel" disabled>Exportar CSV</button></div>
+      <p class="empty" id="gPainelInfo">Toque em "Atualizar painel" para ver todos os canteiros (leva alguns segundos).</p>
+      <div class="ind-grid" id="gInd"></div>
+      <div id="gCants"></div>
+    </div>
+    <div id="gHist" hidden>
+      <div class="g-filtros">
+        <label class="f">Canteiro<select id="hCant"></select></label>
+        <label class="f">O quê<select id="hTipo"><option value="">Efetivo e frota</option><option value="efetivo">Só efetivo</option><option value="frota">Só frota</option></select></label>
+        <label class="f">De<input type="date" id="hDe"></label>
+        <label class="f">Até<input type="date" id="hAte"></label>
+        <label class="f">Colaborador ou matrícula<input type="text" id="hTexto" autocomplete="off"></label>
+        <label class="f">Equipe ou encarregado<input type="text" id="hEquipe" autocomplete="off"></label>
+        <label class="f">Placa<input type="text" id="hPlaca" autocomplete="off"></label>
+      </div>
+      <div class="g-acoes"><button type="button" class="btn primary" id="hBuscar">Buscar</button><button type="button" class="btn ghost" id="hCsv" disabled>Exportar CSV</button></div>
+      <p class="empty" id="hInfo">O histórico detalhado por pessoa começa a ser gravado a partir das composições enviadas desta versão em diante. Ajustes feitos pelos encarregados e as movimentações da frota já aparecem desde antes.</p>
+      <div id="hLista"></div>
+    </div>
+    <div id="gComp" hidden>
+      <label class="f">Canteiro<select id="cCant"></select></label>
+      <label class="f" style="margin-top:8px">Versão anterior (composição enviada)<select id="cVersao"><option value="">Escolha o canteiro</option></select></label>
+      <div class="g-acoes"><button type="button" class="btn primary" id="cComparar">Comparar com a composição atual</button><button type="button" class="btn ghost" id="cCsv" disabled>Exportar CSV</button></div>
+      <p class="empty" id="cInfo"></p>
+      <div id="cRes"></div>
+    </div>
+  </section>
   <section class="block" id="planAdmin" hidden>
     <h2>Acessos ao planejamento <span class="count" id="admCount"></span></h2>
     <p class="empty" style="margin-top:0">Só o administrador vê esta parte. Quem está liberado entra em qualquer canteiro. Pessoa nova começa com a senha 123456 e cria a dela no primeiro acesso.</p>
@@ -357,6 +445,14 @@ optgroup{font-weight:700}
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modalConf" hidden role="dialog" aria-modal="true" aria-labelledby="confTit">
+  <div class="modal-box conf">
+    <p id="confTit">Confira antes de salvar</p>
+    <div id="confCorpo"></div>
+    <button type="button" class="btn primary" id="confOk">Confirmar e salvar</button>
+    <button type="button" class="btn ghost" id="confVoltar">Voltar e corrigir</button>
+  </div>
+</div>
 <div class="modal" id="modalTirar" hidden role="dialog" aria-modal="true" aria-labelledby="modalTxt">
   <div class="modal-box">
     <p id="modalTxt"></p>
@@ -937,7 +1033,23 @@ function blank(prev) {
 }
 let state = blank(), editingId = null;
 (function () { const r = ler(K_RASCUNHO, null); if (r && r.state) { state = Object.assign(blank(), r.state); editingId = r.editingId || null; } })();
-function salvarRascunho() { gravar(K_RASCUNHO, { state, editingId }); }
+function temConteudo(st) { return !!(st && (st.responsavel || (st.prod || []).some(it => it.atv || it.torres.length) || String(st.producao || "").trim() || (st.equipe || []).some(p => p.status))); }
+function salvarRascunho() {
+  const ok = gravar(K_RASCUNHO, { state, editingId, salvoEm: new Date().toISOString() });
+  const el = $("autosave"); if (!el) return;
+  el.hidden = !temConteudo(state);
+  el.textContent = ok ? `Rascunho guardado no celular às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Não consegui guardar o rascunho: o celular está sem espaço.";
+}
+function checarRascunho() { // rascunho de outro dia, ainda não salvo: pergunta antes de seguir
+  const box = $("rascunhoAviso"); box.hidden = true;
+  if (editingId || !temConteudo(state) || !state.data || state.data === hoje()) return;
+  box.innerHTML = `<p>Há uma parte diária de ${esc(fmtData(state.data))}${state.responsavel ? " (" + esc(state.responsavel) + ")" : ""} começada e ainda não salva.</p>
+    <div class="acoes2"><button type="button" class="btn primary" id="rascContinuar">Continuar essa parte</button><button type="button" class="btn ghost" id="rascHoje">Começar a parte de hoje</button></div>`;
+  box.hidden = false;
+  $("rascContinuar").onclick = () => { box.hidden = true; };
+  $("rascHoje").onclick = () => { state = blank(state); editingId = null; salvarRascunho(); renderForm(); box.hidden = true; toast("Nova parte de hoje: encarregado, equipe e veículos mantidos"); };
+}
+setTimeout(() => { checarRascunho(); salvarRascunho(); }, 0);
 
 function aplicarEncarregado(enc) {
   const cfg = (efetivo?.obras || {})[enc.o] || {};
@@ -980,10 +1092,15 @@ function renderOpcoes() {
   $("opcoes").innerHTML = ops.length ? ops.map(a => `<label class="check"><input type="checkbox" data-atv="${esc(a)}" ${state.atividades.includes(a) ? "checked" : ""}><span>${esc(a)}</span></label>`).join("")
     : `<p class="empty">Escolha a atividade para ver as opções.</p>`;
 }
+let eqSoFalta = false;
 function renderEquipe() {
   if (document.querySelector("#veiculos select")) setTimeout(renderVeiculos, 0);
   const pres = state.equipe.filter(p => p.status === "Presente").length, semMarca = state.equipe.filter(p => !p.status).length;
   $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` + (semMarca ? ` · faltam marcar ${semMarca}` : "") : "";
+  const cont = {}; state.equipe.forEach(p => { const k = p.status || "Sem marcação"; cont[k] = (cont[k] || 0) + 1; });
+  $("eqCont").innerHTML = state.equipe.length ? Object.entries(cont).map(([k, n]) => `<span>${esc(k)}: <b>${n}</b></span>`).join("") : "";
+  $("eqBarra").hidden = !semMarca; if (!semMarca) { eqSoFalta = false; $("eqSoFalta").setAttribute("aria-pressed", "false"); }
+  $("equipe").classList.toggle("so-falta", eqSoFalta && semMarca > 0);
   const base = state.responsavelReg ? equipeBase(state.responsavelReg, editingId) : null;
   const baseRegs = new Set((base || []).map(p => String(p.r)));
   $("equipe").innerHTML = state.equipe.length ? state.equipe.map((p, i) => `
@@ -1055,6 +1172,12 @@ $("equipe").addEventListener("click", e => {
   const r = e.target.closest("[data-remove-p]");
   if (r) removerPessoa(+r.dataset.removeP);
 });
+$("eqTodos").addEventListener("click", () => {
+  const n = state.equipe.filter(p => !p.status).length; if (!n) return;
+  if (!confirm(`Marcar ${n} pessoa${n > 1 ? "s" : ""} sem marcação como Presente? Quem já tem Falta, Atestado ou Folga não muda.`)) return;
+  state.equipe.forEach(p => { if (!p.status) p.status = "Presente"; }); renderEquipe(); salvarRascunho(); limparFaltas();
+});
+$("eqSoFalta").addEventListener("click", e => { eqSoFalta = !eqSoFalta; e.currentTarget.setAttribute("aria-pressed", eqSoFalta); renderEquipe(); });
 function removerPessoa(i) {
   const p = state.equipe[i];
   if (!p.reg || p.soHoje || !state.responsavelReg) { if (confirm(`Remover ${p.nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } return; }
@@ -1159,6 +1282,7 @@ function renderProducao() {
     </div>`;
   }).join("") : `<p class="empty">Nenhuma atividade lançada. Toque em "Adicionar atividade executada".</p>`;
 }
+function torreRepetida(k, t) { const it = state.prod[k]; return state.prod.findIndex((o, j) => j !== k && o.atv && o.atv === it.atv && o.circ === it.circ && o.torres.includes(t)); }
 function novoItemProd() {
   const circs = circuitos(), cfg = prodConfig(state.atividade);
   return { atv: cfg.lista.length === 1 ? cfg.lista[0] : "", circ: cfg.semTorre ? "" : circs.length === 1 ? "C1" : "", torres: [] };
@@ -1186,9 +1310,13 @@ $("prodItens").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.removeProd !== undefined) { const i = +b.dataset.removeProd; if (state.prod[i].torres.length && !confirm("Remover esta atividade e as torres marcadas?")) return; state.prod.splice(i, 1); prodFiltro = {}; }
   else if (b.dataset.pc !== undefined) { const it = state.prod[+b.dataset.pc]; if (it.circ !== b.dataset.v) { if (it.torres.length && !confirm("Trocar o circuito desmarca as torres escolhidas. Continuar?")) return; it.circ = b.dataset.v; it.torres = []; } }
-  else if (b.dataset.pt !== undefined) { const it = state.prod[+b.dataset.pt], t = b.dataset.torre; it.torres = it.torres.includes(t) ? it.torres.filter(x => x !== t) : [...it.torres, t]; }
+  else if (b.dataset.pt !== undefined) {
+    const k = +b.dataset.pt, it = state.prod[k], t = b.dataset.torre;
+    if (!it.torres.includes(t)) { const j = torreRepetida(k, t); if (j >= 0) { toast(`A torre ${t} já está lançada na atividade ${j + 1} (mesma atividade e circuito).`); return; } }
+    it.torres = it.torres.includes(t) ? it.torres.filter(x => x !== t) : [...it.torres, t];
+  }
   else if (b.dataset.tira !== undefined) { const it = state.prod[+b.dataset.tira]; it.torres = it.torres.filter(x => x !== b.dataset.torre); }
-  else if (b.dataset.ptadd !== undefined) { const i = +b.dataset.ptadd, t = String(prodFiltro[i] || "").trim(); if (!/^\d+\/\d+$/.test(t)) { toast("Digite a torre no formato 45/2"); return; } const it = state.prod[i]; if (!it.torres.includes(t)) it.torres.push(t); prodFiltro[i] = ""; }
+  else if (b.dataset.ptadd !== undefined) { const i = +b.dataset.ptadd, t = String(prodFiltro[i] || "").trim(); if (!/^\d+\/\d+$/.test(t)) { toast("Digite a torre no formato 45/2"); return; } const it = state.prod[i]; if (torreRepetida(i, t) >= 0) { toast(`A torre ${t} já está lançada em outra atividade igual.`); return; } if (!it.torres.includes(t)) it.torres.push(t); prodFiltro[i] = ""; }
   else return;
   const rolagem = [...document.querySelectorAll("#prodItens .torres-grade")].map(g => g.scrollTop);
   renderProducao(); salvarRascunho();
@@ -1240,8 +1368,15 @@ $("pdfBtn").addEventListener("click", () => {
   } catch (e) { toast("Não foi possível gerar o PDF"); }
 });
 
+function abrirPdfDe(rec) { // PDF de uma parte já salva neste celular (mesmo modelo do envio)
+  try {
+    const bin = PDFParte.gerar(recPdf(rec), { rodape: rodapePdf(rec, "reimpressa em") });
+    const url = URL.createObjectURL(PDFParte.blob(bin)), a = document.createElement("a"); a.href = url; a.download = nomePdf(rec); document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 5000);
+  } catch (e) { toast("Não foi possível gerar o PDF"); }
+}
 /* ---------- fila: salva no aparelho e envia quando houver internet ---------- */
-let sincronizando = false;
+let sincronizando = false; const enviandoIds = new Set();
 const lerFila = () => ler(K_FILA, {}) || {};
 const gravarFila = f => gravar(K_FILA, f);
 const pendentes = () => Object.values(lerFila()).filter(i => !i.enviada).length;
@@ -1256,7 +1391,7 @@ function atualizarRede() {
   el.className = "net"; el.hidden = false;
   if (LOCAL) { el.classList.add("off"); el.textContent = "Envio não configurado: as partes ficam só neste aparelho. Avise o responsável."; return; }
   if (!navigator.onLine) { el.classList.add("off"); el.textContent = n ? `Sem internet. ${n} ${pl} guardada${n > 1 ? "s" : ""} no celular. O envio é automático quando o sinal voltar.` : "Sem internet. Pode preencher e salvar: fica guardado no celular e é enviado depois."; return; }
-  if (n) { el.classList.add("wait"); el.textContent = sincronizando ? `Enviando ${n} ${pl}…` : `${n} ${pl} aguardando envio.`; return; }
+  if (n) { el.classList.add("wait"); el.textContent = sincronizando ? `Enviando ${n} ${pl}…` : `${n} ${pl} aguardando envio. Toque aqui para enviar agora.`; el.onclick = sincronizando ? null : () => reenviar(); return; }
   el.hidden = true;
 }
 async function sincronizar() {
@@ -1265,6 +1400,7 @@ async function sincronizar() {
   try {
     for (const [id, item] of Object.entries(lerFila())) {
       if (item.enviada) continue;
+      enviandoIds.add(id); renderFila();
       try {
         const pdf = PDFParte.base64(PDFParte.gerar(recPdf(item.rec), { rodape: rodapePdf(item.rec, "enviada em") }));
         const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ chave: CHAVE, id, rec: item.rec, pdf }) }), 90000);
@@ -1272,14 +1408,16 @@ async function sincronizar() {
         if (!resp || !resp.ok) throw new Error((resp && resp.erro) || "falha");
         const f = lerFila();
         if (f[id] && f[id].rec.atualizadoEm === item.rec.atualizadoEm) {
-          f[id].enviada = true; f[id].enviadaEm = new Date().toISOString(); gravarFila(f);
+          f[id].enviada = true; f[id].enviadaEm = new Date().toISOString(); delete f[id].erro; delete f[id].erroEm; gravarFila(f);
           gravar(K_AJ, (ler(K_AJ, []) || []).map(p => p.parteId === id ? Object.assign(p, { enviada: true }) : p));
         }
         n++;
       } catch (e) {
+        const rede = e.message === "tempo" || e instanceof TypeError, f = lerFila();
+        if (f[id] && !f[id].enviada) { f[id].erro = rede ? "Sem conexão com a planilha" : e.message === "chave" ? "Envio recusado (chave errada): avise o responsável" : "A planilha recusou: " + e.message; f[id].erroEm = new Date().toISOString(); f[id].tentativas = (f[id].tentativas || 0) + 1; gravarFila(f); }
         if (e.message === "chave") toast("O envio foi recusado: chave errada. Avise o responsável.");
-        break;
-      }
+        if (rede || e.message === "chave") break; // sem conexão: tenta as outras depois
+      } finally { enviandoIds.delete(id); }
     }
   } finally { sincronizando = false; renderFila(); atualizarRede(); }
   if (n) baixarEfetivo(false); // pega a composição já atualizada pelo script
@@ -1294,44 +1432,83 @@ function apontar(msg, el, foco) {
   }
   return false;
 }
-function validar(soPdf) {
+function limparFaltas() { const b = $("faltas"); if (b && !b.hidden) validar(false, true); }
+let faltasAtual = [];
+function validar(soPdf, silencioso) {
   if (!soPdf && !entrou()) { toast("Antes, escolha o canteiro e informe a sua matrícula"); renderUsuario(); window.scrollTo(0, 0); return false; }
-  if (!state.data) return apontar("Preencha a data", $("data"), $("data"));
-  if (state.data > hoje()) return apontar("A data não pode ser depois de hoje", $("data"), $("data"));
-  if (!state.responsavel.trim()) return apontar("Escolha o encarregado", $("responsavelSel").hidden ? $("responsavelTxt") : $("responsavelSel"));
-  if (soPdf) return true;
-  if (!state.atividade) return apontar("Escolha a atividade", $("atividade"), $("atividade"));
+  const F = [], add = (msg, el, foco) => F.push({ msg, el, foco });
+  if (!state.data) add("Preencha a data", $("data"), $("data"));
+  else if (state.data > hoje()) add("A data não pode ser depois de hoje", $("data"), $("data"));
+  if (!state.responsavel.trim()) add("Escolha o encarregado", $("responsavelSel").hidden ? $("responsavelTxt") : $("responsavelSel"));
+  if (soPdf) { if (F.length) apontar(F[0].msg, F[0].el, F[0].foco); return !F.length; }
   for (const [f, nome] of [["hChegPiq", "a hora de chegada ao piquete"], ["hSaiPiq", "a hora de saída do piquete"], ["hChegCant", "a hora de chegada ao canteiro"]])
-    if (!state[f]) return apontar("Preencha " + nome, $(f).closest("label"), $(f));
+    if (!state[f]) add("Preencha " + nome, $(f).closest("label"), $(f));
   for (const [f, nome] of [["climaManha", "o clima de manhã"], ["climaTarde", "o clima à tarde"], ["acesso", "a condição do acesso"]])
-    if (!state[f]) return apontar("Marque " + nome, document.querySelector(`.seg[data-field="${f}"]`).closest(".seg-group"));
+    if (!state[f]) add("Marque " + nome, document.querySelector(`.seg[data-field="${f}"]`).closest(".seg-group"));
   for (const [f, nome] of [["ddsSeg", "o tempo de DDS de segurança"], ["ddsMA", "o tempo de DDS de meio ambiente"]])
-    if (String(state[f] ?? "").trim() === "") return apontar("Preencha " + nome + " (minutos)", $(f).closest("label"), $(f));
-  // equipe: todo mundo marcado; quem não está presente precisa de observação
-  if (!state.equipe.length) return apontar("A equipe está vazia: escolha o encarregado ou adicione as pessoas", $("equipe"));
-  const semMarca = state.equipe.findIndex(p => !p.status);
-  if (semMarca >= 0) { const n = state.equipe.filter(p => !p.status).length; return apontar(`Marque a presença de todos: falta${n > 1 ? "m" : ""} ${n} (${state.equipe[semMarca].nome})`, document.querySelector(`[data-pidx="${semMarca}"]`)); }
-  const nfp = state.equipe.findIndex(p => p.status === NFP);
-  if (nfp >= 0) { removerPessoa(nfp); return false; }
-  // produção: atividade, circuito e torres
+    if (String(state[f] ?? "").trim() === "") add("Preencha " + nome + " (minutos; 0 se não teve)", $(f).closest("label"), $(f));
+  if (!state.equipe.length) add("A equipe está vazia: escolha o encarregado ou adicione as pessoas", $("equipe"));
+  const sem = state.equipe.map((p, i) => [p, i]).filter(([p]) => !p.status);
+  if (sem.length) add(`Marque a presença de ${sem.length === 1 ? sem[0][0].nome : sem.length + " pessoas (" + sem.slice(0, 3).map(([p]) => p.nome.split(" ")[0]).join(", ") + (sem.length > 3 ? "…" : "") + ")"}`, document.querySelector(`[data-pidx="${sem[0][1]}"]`));
+  if (!state.atividade) add("Escolha a atividade (frente de serviço)", $("atividade"), $("atividade"));
   if (!state.semProducao) {
-    if (!(state.prod || []).length) return apontar("Lance a produção: atividade, circuito e torres (ou marque Sem produção hoje)", $("blocoProducao"));
-    for (let i = 0; i < state.prod.length; i++) {
-      const it = state.prod[i], box = document.querySelector(`[data-prod="${i}"]`);
-      if (!it.atv) return apontar(`Produção ${i + 1}: escolha a atividade executada`, box, box && box.querySelector("select"));
-      if (prodConfig(state.atividade).semTorre) continue;
-      if (!it.circ) return apontar(`Produção ${i + 1}: escolha o circuito (C1 ou C2)`, box);
-      if (!it.torres.length) return apontar(`Produção ${i + 1}: marque as torres executadas`, box);
-    }
+    if (!(state.prod || []).length) add("Lance a produção: atividade, circuito e torres (ou marque Sem produção hoje)", $("blocoProducao"));
+    const semT = prodConfig(state.atividade).semTorre;
+    (state.prod || []).forEach((it, i) => {
+      const box = document.querySelector(`[data-prod="${i}"]`);
+      if (!it.atv) add(`Produção ${i + 1}: escolha a atividade executada`, box, box && box.querySelector("select"));
+      else if (!semT && !it.circ) add(`Produção ${i + 1}: escolha o circuito (C1 ou C2)`, box);
+      else if (!semT && !it.torres.length) add(`Produção ${i + 1}: marque as torres executadas`, box);
+      else if (!semT) { const rep = it.torres.find(t => torreRepetida(i, t) >= 0); if (rep) add(`Produção ${i + 1}: a torre ${rep} está repetida em outra atividade igual`, box); }
+    });
   }
-  if (!String(state.producao || "").trim()) return apontar("Escreva a observação da produção", $("producao").closest("label"), $("producao"));
-  return true;
+  if (!String(state.producao || "").trim()) add("Escreva a observação da produção", $("producao").closest("label"), $("producao"));
+  faltasAtual = F;
+  const box = $("faltas");
+  if (!F.length) { box.hidden = true; box.innerHTML = ""; } else {
+    box.innerHTML = `<b>Falta preencher ${F.length} ${F.length > 1 ? "itens" : "item"} para salvar:</b><ol>${F.map((x, i) => `<li><button type="button" data-falta="${i}">${esc(x.msg)}</button></li>`).join("")}</ol>`;
+    box.hidden = false;
+  }
+  if (!F.length) {
+    const nfp = state.equipe.findIndex(p => p.status === NFP);
+    if (nfp >= 0) { if (!silencioso) removerPessoa(nfp); return false; }
+    return true;
+  }
+  if (!silencioso) { apontar(F[0].msg, F[0].el, F[0].foco); if (F.length > 1) setTimeout(() => toast(`Faltam ${F.length} itens. A lista está no começo da tela.`), 1800); }
+  return false;
 }
+$("faltas").addEventListener("click", e => { const b = e.target.closest("[data-falta]"); if (!b) return; const x = faltasAtual[+b.dataset.falta]; if (x) apontar(x.msg, x.el, x.foco); });
+document.addEventListener("change", () => setTimeout(limparFaltas, 0));
+let faltasT = 0; document.addEventListener("input", () => { clearTimeout(faltasT); faltasT = setTimeout(limparFaltas, 400); });
+document.addEventListener("click", e => { if (e.target.closest("#viewForm button") && !e.target.closest("#faltas")) setTimeout(limparFaltas, 0); });
 function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg || norm(s.responsavel).replace(/[^A-Z0-9]/g, "").slice(0, 30)); }
 function parteJaEnviada() { const i = lerFila()[editingId || idParte(state)]; return !!(i && i.enviada); }
-$("saveBtn").addEventListener("click", async () => {
+function resumoConferencia() {
+  const id = editingId || idParte(state), aj = calcularAjustes(state, id), grupos = {};
+  state.equipe.forEach(p => { (grupos[p.status] = grupos[p.status] || []).push(p.nome); });
+  const lista = (t, l) => l && l.length ? `<h3>${esc(t)} (${l.length})</h3><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const veic = (state.veiculos || []).filter(v => v.descricao || v.placa);
+  const mud = aj.length ? `<h3>Mudanças na equipe do encarregado</h3><div class="mud">${aj.filter(a => a.acao === "incluir").map(a => `<div class="linha">➕ ${esc(a.n)} entra na equipe</div>`).join("")}${aj.filter(a => a.acao === "remover").map(a => `<div class="linha">➖ ${esc(a.n)} sai da equipe</div>`).join("")}<div class="p-meta">A composição é atualizada quando a parte for enviada.</div></div>` : "";
+  const so = state.equipe.filter(p => p.soHoje).map(p => p.nome);
+  return `<div class="linha"><b>${esc(fmtData(state.data))}</b> · ${esc(state.responsavel)}${state.equipeNome ? " · " + esc(state.equipeNome) : ""}</div>
+    <div class="linha">${esc(state.atividade)}</div>
+    <div class="linha">Piquete ${esc(state.hChegPiq)} → ${esc(state.hSaiPiq)} · Canteiro ${esc(state.hChegCant)}</div>
+    <div class="linha">Clima: manhã ${esc(state.climaManha)}, tarde ${esc(state.climaTarde)} · Acesso ${esc(state.acesso)} · DDS ${esc(state.ddsSeg)} + ${esc(state.ddsMA)} min</div>
+    <h3>Equipe: ${(grupos.Presente || []).length} presentes de ${state.equipe.length}</h3>
+    ${["Falta", "Atestado", "Folga"].map(k => lista(k, grupos[k])).join("")}${lista("Só nesta parte", so)}
+    ${mud}
+    ${veic.length ? `<h3>Veículos (${veic.length})</h3><ul>${veic.map(v => `<li>${esc(v.placa || "")} ${esc(v.descricao || "")}${v.operador ? " · " + esc(v.operador) : ""}</li>`).join("")}</ul>` : ""}
+    <h3>Produção</h3><ul>${textoProducao(state).split("\n").map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+}
+$("confVoltar").addEventListener("click", () => { $("modalConf").hidden = true; });
+$("confOk").addEventListener("click", () => { $("modalConf").hidden = true; salvarParte(); });
+$("saveBtn").addEventListener("click", () => {
   if (parteJaEnviada()) { toast(`Parte diária já enviada neste dia (${fmtData(state.data)} · ${state.responsavel}).`); renderForm(); return; }
   if (!validar()) return;
+  $("confCorpo").innerHTML = resumoConferencia(); $("modalConf").hidden = false; $("confOk").focus();
+});
+async function salvarParte() {
+  if (parteJaEnviada() || !validar()) return;
   const id = editingId || idParte(state);
   const ajustes = calcularAjustes(state, id);
   if (canteiro) state.canteiro = canteiro;
@@ -1350,30 +1527,52 @@ $("saveBtn").addEventListener("click", async () => {
     else {
       const sai = ajustes.filter(a => a.acao === "remover").length, entra = ajustes.filter(a => a.acao === "incluir").length;
       const eq = ajustes.length ? ` Equipe atualizada: ${entra ? entra + " entrou" + (entra > 1 ? "aram" : "") : ""}${entra && sai ? ", " : ""}${sai ? sai + " saiu" + (sai > 1 ? "ram" : "") : ""}.` : "";
-      toast((lerFila()[id]?.enviada ? `Parte diária de ${fmtData(state.data)} enviada.` : "Salva no celular. Vai ser enviada quando tiver internet.") + eq);
+      const fi = lerFila()[id] || {};
+      toast((fi.enviada ? `Parte diária de ${fmtData(state.data)} enviada.` : fi.erro && fi.erro !== "Sem conexão com a planilha" ? `Salva no celular, mas o envio deu erro (${fi.erro}). Veja em Enviadas e toque em Reenviar.` : "Salva no celular. Vai ser enviada quando tiver internet.") + eq);
     }
   } finally { btn.disabled = false; btn.textContent = "Salvar parte diária"; }
-});
+}
 $("novoBtn").addEventListener("click", () => {
   if (!confirm("Começar uma nova parte diária? O encarregado, a equipe e os veículos continuam; o resto fica em branco.")) return;
   state = blank(state); editingId = null; salvarRascunho(); renderForm(); window.scrollTo(0, 0);
 });
 
 /* ---------- lista do aparelho ---------- */
+function situacaoFila(id, i) {
+  if (LOCAL) return { cls: "env", txt: "Salva no aparelho" };
+  if (i.enviada) return { cls: "env", txt: "Enviada" + (i.enviadaEm ? " em " + agoraBr(i.enviadaEm) : "") };
+  if (enviandoIds.has(id)) return { cls: "indo", txt: "Enviando…" };
+  if (i.erro) return { cls: "erro", txt: "Erro no envio" };
+  return { cls: "pend", txt: navigator.onLine ? "Aguardando envio" : "Aguardando internet" };
+}
 function renderFila() {
-  const l = Object.entries(lerFila()).sort((a, b) => (b[1].rec.data || "").localeCompare(a[1].rec.data || ""));
-  $("filaInfo").textContent = l.length ? "Partes diárias salvas neste celular nos últimos 30 dias." : "Nenhuma parte diária salva neste celular ainda.";
+  const todas = Object.entries(lerFila()).sort((a, b) => (b[1].rec.data || "").localeCompare(a[1].rec.data || "") || String(b[1].rec.atualizadoEm || "").localeCompare(String(a[1].rec.atualizadoEm || "")));
+  const q = norm($("filaBusca").value), sit = $("filaSit").value, np = todas.filter(([, i]) => !i.enviada).length;
+  const l = todas.filter(([, i]) => (!sit || (sit === "env" ? i.enviada : !i.enviada)) && (!q || norm(fmtData(i.rec.data) + " " + i.rec.data + " " + i.rec.responsavel + " " + (i.rec.equipeNome || "")).includes(q)));
+  $("filaReenviar").hidden = LOCAL || !np; $("filaReenviar").textContent = `Enviar ${np === 1 ? "a parte pendente" : "as " + np + " partes pendentes"} agora`;
+  $("filaInfo").textContent = !todas.length ? "Nenhuma parte diária salva neste celular ainda." : `Partes diárias salvas neste celular (últimos 30 dias): ${todas.length}${np ? ` · ${np} pendente${np > 1 ? "s" : ""}` : ""}${l.length !== todas.length ? ` · mostrando ${l.length}` : ""}.`;
   $("filaList").innerHTML = l.map(([id, i]) => {
-    const pres = (i.rec.equipe || []).filter(p => p.status === "Presente").length;
-    const chip = LOCAL ? `<span class="chip env">Salva no aparelho</span>` : i.enviada ? `<span class="chip env">Enviada</span>` : `<span class="chip pend">Aguardando internet</span>`;
+    const pres = (i.rec.equipe || []).filter(p => p.status === "Presente").length, st = situacaoFila(id, i);
     return `<div class="hist-item"><div><strong>${fmtData(i.rec.data)}</strong>
-      <div class="p-meta">${esc(i.rec.responsavel)} · ${pres} presentes${i.rec.atividade ? " · " + esc(i.rec.atividade) : ""}</div>${chip}</div>
-      <div class="hist-actions"><button type="button" class="btn ghost" data-fopen="${esc(id)}">Abrir</button><button type="button" class="btn ghost" data-fdup="${esc(id)}">Usar como base</button></div></div>`;
+      <div class="p-meta">${esc(i.rec.responsavel)} · ${pres} presentes${i.rec.atividade ? " · " + esc(i.rec.atividade) : ""}</div><span class="chip ${st.cls}">${esc(st.txt)}</span>
+      ${i.erro && !i.enviada ? `<div class="erro-txt">${esc(i.erro)}${i.erroEm ? " (" + esc(agoraBr(i.erroEm)) + ")" : ""}</div>` : ""}</div>
+      <div class="hist-actions">${!i.enviada && !LOCAL ? `<button type="button" class="btn primary" data-freenv="${esc(id)}">Reenviar</button>` : ""}<button type="button" class="btn ghost" data-fopen="${esc(id)}">Abrir</button><button type="button" class="btn ghost" data-fpdf="${esc(id)}">PDF</button><button type="button" class="btn ghost" data-fdup="${esc(id)}">Usar como base</button></div></div>`;
   }).join("");
 }
+async function reenviar() {
+  if (!navigator.onLine) { toast("Sem internet agora. O envio é automático quando o sinal voltar."); return; }
+  const antes = pendentes(); const n = await sincronizar(); const depois = pendentes();
+  toast(n ? `${n} parte${n > 1 ? "s" : ""} enviada${n > 1 ? "s" : ""}.${depois ? ` Ainda falta${depois > 1 ? "m" : ""} ${depois}.` : ""}` : antes ? "Não foi possível enviar agora. Veja o motivo em cada parte." : "Nada pendente.");
+}
+$("filaReenviar").addEventListener("click", reenviar);
+$("filaBusca").addEventListener("input", renderFila);
+$("filaSit").addEventListener("change", renderFila);
 $("filaList").addEventListener("click", e => {
-  const b = e.target.closest("[data-fopen],[data-fdup]"); if (!b) return;
-  const id = b.dataset.fopen || b.dataset.fdup, i = lerFila()[id]; if (!i) return;
+  const b = e.target.closest("[data-fopen],[data-fdup],[data-freenv],[data-fpdf]"); if (!b) return;
+  if (b.dataset.freenv) { reenviar(); return; }
+  const id = b.dataset.fopen || b.dataset.fdup || b.dataset.fpdf, i = lerFila()[id]; if (!i) return;
+  if (b.dataset.fpdf) { abrirPdfDe(i.rec); return; }
+  if (!editingId && temConteudo(state) && !(state.data === i.rec.data && state.responsavelReg === i.rec.responsavelReg) && !confirm("Há uma parte começada e não salva no formulário. Abrir esta outra no lugar dela?")) return;
   if (b.dataset.fdup) { state = blank(i.rec); editingId = null; toast("Nova parte diária com a mesma equipe e veículos"); }
   else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho", "ajustes", "producaoTexto", "producaoLinhas"].forEach(k => delete state[k]); editingId = id; }
   salvarRascunho(); renderForm(); mostrarAba(false);
@@ -1514,6 +1713,8 @@ function renderPlan() {
   $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o seu primeiro acesso, com a senha padrão. Crie a sua senha pessoal (mínimo 6 letras ou números). Ela vale para todos os canteiros."
     : "A senha nova é só sua e vale para todos os canteiros (mínimo 6 letras ou números).";
   $("planAdmin").hidden = !dentro || senha || !plan.admin;
+  $("planGestao").hidden = !dentro || senha;
+  if (dentro && !senha) prepararGestao();
   if (!dentro || senha) return;
   if (plan.admin && !admCarregado) carregarAcessos();
   $("planTitulo").textContent = "Composição · " + plan.canteiro;
@@ -1537,6 +1738,128 @@ $("planEntrarBtn").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
 $("planVoltar").addEventListener("click", () => mostrarAba(false));
+/* ---------- gestão dos canteiros: painel, histórico, comparação (dados reais da planilha) ---------- */
+let gPainel = null, gHist = [], gComp = null;
+async function planAcao(corpo, ms) {
+  const j = await planPost(Object.assign({ canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula }, corpo), ms || 90000);
+  if (!j || !j.ok) throw new Error(ERROS_PLAN[j && j.erro] || (j && j.erro) || "falha");
+  return j;
+}
+const msgPlan = e => e.message === "tempo" ? "A planilha demorou a responder. Tente de novo." : e.message === "Failed to fetch" ? "Sem conexão com a planilha." : e.message;
+function baixarCsv(nome, cab, linhas) {
+  const q = v => { const t = v == null ? "" : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const txt = "﻿" + [cab].concat(linhas).map(l => l.map(q).join(";")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const dataHora = iso => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : (iso || ""); };
+function prepararGestao() {
+  const ops = `<option value="">Todos os canteiros</option>` + canteiros.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if ($("hCant").options.length !== canteiros.length + 1) { $("hCant").innerHTML = ops; $("cCant").innerHTML = `<option value="">Escolha o canteiro</option>` + canteiros.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(""); }
+}
+$("gTabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-g]"); if (!b) return;
+  document.querySelectorAll("#gTabs [data-g]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("gPainel").hidden = b.dataset.g !== "painel"; $("gHist").hidden = b.dataset.g !== "hist"; $("gComp").hidden = b.dataset.g !== "comp";
+});
+function situacaoCant(c) {
+  if (c.dias == null) return { cls: "bloq", txt: "Sem composição enviada pelo app" };
+  if (c.dias > 14) return { cls: "bloq", txt: `Desatualizada: ${c.dias} dias` };
+  if (c.dias > 7) return { cls: "pend", txt: `Atenção: ${c.dias} dias` };
+  return { cls: "env", txt: c.dias === 0 ? "Atualizada hoje" : `Atualizada há ${c.dias} dia${c.dias > 1 ? "s" : ""}` };
+}
+function renderPainel() {
+  const cs = (gPainel && gPainel.canteiros) || [];
+  const soma = k => cs.reduce((a, c) => a + (Number(c[k]) || 0), 0), ok = cs.filter(c => c.dias != null && c.dias <= 7).length;
+  $("gInd").innerHTML = cs.length ? [["Colaboradores", soma("pessoas")], ["Encarregados", soma("encarregados")], ["Equipes", soma("equipes")], ["Veículos", soma("veiculos")], ["Equipamentos", soma("equipamentos")],
+    ["Composição em dia (até 7 dias)", `${ok} de ${cs.length}`], ["Desatualizados ou sem envio", cs.length - ok], ["Partes recebidas (7 dias)", soma("partes7")], ["Alterações (30 dias)", soma("alteracoes30")]]
+    .map(([t, v]) => `<div><b>${esc(v)}</b>${esc(t)}</div>`).join("") : "";
+  const ordem = cs.slice().sort((a, b) => (b.dias == null ? 9999 : b.dias) - (a.dias == null ? 9999 : a.dias) || a.canteiro.localeCompare(b.canteiro));
+  $("gCants").innerHTML = ordem.map(c => { const st = situacaoCant(c); return `<div class="cant-card">
+    <div class="topo"><div><div class="p-name">${esc(c.canteiro)}</div><span class="chip ${st.cls}">${esc(st.txt)}</span></div>
+      <div class="hist-actions"><button type="button" class="btn ghost" data-ghist="${esc(c.canteiro)}">Histórico</button><button type="button" class="btn ghost" data-gcomp="${esc(c.canteiro)}">Comparar</button></div></div>
+    <div class="nums"><div><b>${c.pessoas}</b>colab.</div><div><b>${c.equipes}</b>equipes</div><div><b>${c.encarregados}</b>encarreg.</div><div><b>${c.veiculos}</b>veículos</div><div><b>${c.equipamentos}</b>equip.</div></div>
+    <div class="p-meta">${c.ultima ? `Última composição: ${esc(dataHora(c.ultima))}${c.ultimaPor ? " por " + esc(c.ultimaPor) : ""} · ${c.envios} envio${c.envios > 1 ? "s" : ""}` : "Nenhuma composição enviada pelo app ainda"}</div>
+    <div class="p-meta">Partes recebidas nos últimos 7 dias: ${c.partes7} · Alterações nos últimos 30 dias: ${c.alteracoes30}</div>
+  </div>`; }).join("");
+  $("gCsvPainel").disabled = !cs.length;
+}
+$("gAtualizar").addEventListener("click", async () => {
+  const b = $("gAtualizar"); b.disabled = true; b.textContent = "Carregando…"; $("gPainelInfo").textContent = "Lendo a composição de todos os canteiros na planilha…";
+  try {
+    gPainel = await planAcao({ acao: "plan_painel", forcar: !!gPainel }, 120000);
+    $("gPainelInfo").textContent = `Dados da planilha de ${dataHora(gPainel.geradoEm)}${gPainel.doCache ? " (guardados por até 5 min; toque de novo para recarregar)" : ""}. Veículo = tem placa (ABC1234 / ABC1D23); o resto (TAG, código) conta como equipamento.`;
+    renderPainel();
+  } catch (e) { $("gPainelInfo").textContent = "Não foi possível carregar o painel: " + msgPlan(e); }
+  finally { b.disabled = false; b.textContent = "Atualizar painel"; }
+});
+$("gCsvPainel").addEventListener("click", () => {
+  const cs = (gPainel && gPainel.canteiros) || [];
+  baixarCsv(`painel-canteiros-${hoje()}.csv`, ["Canteiro", "Situação", "Colaboradores", "Equipes", "Encarregados", "Veículos", "Equipamentos", "Última composição", "Enviada por", "Dias desde a última", "Envios", "Partes (7 dias)", "Alterações (30 dias)"],
+    cs.map(c => [c.canteiro, situacaoCant(c).txt, c.pessoas, c.equipes, c.encarregados, c.veiculos, c.equipamentos, dataHora(c.ultima), c.ultimaPor, c.dias == null ? "" : c.dias, c.envios, c.partes7, c.alteracoes30]));
+});
+$("gCants").addEventListener("click", e => {
+  const h = e.target.closest("[data-ghist]"), c = e.target.closest("[data-gcomp]");
+  if (h) { $("hCant").value = h.dataset.ghist; document.querySelector('#gTabs [data-g="hist"]').click(); $("hBuscar").click(); }
+  if (c) { $("cCant").value = c.dataset.gcomp; document.querySelector('#gTabs [data-g="comp"]').click(); $("cCant").dispatchEvent(new Event("change")); }
+});
+function renderHist() {
+  const max = 300, l = gHist.slice(0, max);
+  $("hLista").innerHTML = l.map(x => `<div class="hist-linha"><div><span class="chip ${x.area === "Frota" ? "env" : "pend"}">${esc(x.area)}</span> <span class="t">${esc(x.tipo)}</span> · ${esc(x.chave)} ${esc(x.nome || "")}</div>
+    ${x.de || x.para ? `<div>${esc(x.de || "—")} → ${esc(x.para || "—")}</div>` : ""}${x.operador ? `<div class="m">Operador: ${esc(x.operador)}</div>` : ""}
+    <div class="m">${esc(dataHora(x.data))} · ${esc(x.canteiro)}${x.feito ? " · " + esc(x.feito) : ""}${x.origem ? " · " + esc(x.origem) : ""}</div></div>`).join("");
+  $("hCsv").disabled = !gHist.length;
+}
+$("hBuscar").addEventListener("click", async () => {
+  const f = { canteiro: $("hCant").value, tipo: $("hTipo").value, de: $("hDe").value, ate: $("hAte").value, texto: $("hTexto").value.trim(), equipe: $("hEquipe").value.trim(), placa: $("hPlaca").value.trim() };
+  if (f.de && f.ate && f.de > f.ate) { toast("A data inicial é depois da final"); return; }
+  const b = $("hBuscar"); b.disabled = true; b.textContent = "Buscando…"; $("hInfo").textContent = "Consultando a planilha…";
+  try {
+    const j = await planAcao({ acao: "plan_historico", filtro: f }, 120000); gHist = j.linhas || [];
+    $("hInfo").textContent = j.total ? `${j.total} registro${j.total > 1 ? "s" : ""}${j.total > gHist.length ? ` (a planilha devolveu os ${gHist.length} mais recentes)` : ""}${gHist.length > 300 ? "; na tela aparecem 300, o CSV leva todos" : ""}.` : "Nenhum registro com esses filtros.";
+    renderHist();
+  } catch (e) { $("hInfo").textContent = "Não foi possível consultar: " + msgPlan(e); }
+  finally { b.disabled = false; b.textContent = "Buscar"; }
+});
+$("hCsv").addEventListener("click", () => baixarCsv(`historico-${hoje()}.csv`, ["Data", "Canteiro", "Área", "Tipo", "Matrícula/Placa", "Nome/Descrição", "De", "Para", "Operador", "Feito por", "Origem"],
+  gHist.map(x => [dataHora(x.data), x.canteiro, x.area, x.tipo, x.chave, x.nome, x.de, x.para, x.operador || "", x.feito, x.origem])));
+$("cCant").addEventListener("change", async () => {
+  const c = $("cCant").value; gComp = null; $("cRes").innerHTML = ""; $("cCsv").disabled = true;
+  $("cVersao").innerHTML = `<option value="">${c ? "Carregando…" : "Escolha o canteiro"}</option>`; if (!c) return;
+  try {
+    const j = await planAcao({ acao: "plan_versoes", alvo: c });
+    const vs = (j.versoes || []).filter(v => v.temEfetivo);
+    $("cVersao").innerHTML = vs.length ? vs.map((v, i) => `<option value="${v.linha}">${esc(dataHora(v.data))} · ${esc(v.por)} · ${esc(v.pessoas)} pessoas${i === 0 ? " (última enviada)" : ""}</option>`).join("") : `<option value="">Nenhuma composição enviada pelo app</option>`;
+    $("cInfo").textContent = vs.length ? `${vs.length} versão${vs.length > 1 ? "ões" : ""} guardada${vs.length > 1 ? "s" : ""}. A comparação é contra a composição atual da planilha.` : "";
+  } catch (e) { $("cVersao").innerHTML = `<option value="">Erro ao carregar</option>`; $("cInfo").textContent = msgPlan(e); }
+});
+$("cComparar").addEventListener("click", async () => {
+  const c = $("cCant").value, linha = Number($("cVersao").value); if (!c || !linha) { toast("Escolha o canteiro e a versão"); return; }
+  const b = $("cComparar"); b.disabled = true; b.textContent = "Comparando…";
+  try {
+    gComp = await planAcao({ acao: "plan_comparar", alvo: c, linha }, 120000);
+    const ef = gComp.efetivo, fr = gComp.frota, pes = x => `${esc(x.n)} (${esc(x.r)})${x.eq || x.resp ? " · " + esc([x.eq, x.resp].filter(Boolean).join(" · ")) : ""}`;
+    $("cRes").innerHTML = `<div class="ind-grid"><div><b>${ef.antes} → ${ef.atual}</b>pessoas</div><div><b>${fr.antes} → ${fr.atual}</b>veículos/equip.</div></div>
+      ${(gComp.avisos || []).map(a => `<p class="erro-txt">${esc(a)}</p>`).join("")}
+      ${listaPlan("Pessoas incluídas desde esta versão", ef.incluidos, pes, true)}${listaPlan("Pessoas retiradas desde esta versão", ef.retirados, pes, true)}
+      ${listaPlan("Mudaram de função, equipe ou encarregado", ef.mudaram, x => `${esc(x.n)} (${esc(x.r)}): ${esc(x.de || "—")} → ${esc(x.para || "—")}`, true)}
+      ${listaPlan("Veículos/equipamentos incluídos", fr.incluidos, x => `${esc(x.p)} ${esc(x.d)}${x.o ? " · " + esc(x.o) : ""}`)}${listaPlan("Veículos/equipamentos retirados", fr.retirados, x => `${esc(x.p)} ${esc(x.d)}`)}
+      ${listaPlan("Troca de operador", fr.operador, x => `${esc(x.p)} ${esc(x.d)}: ${esc(x.de)} → ${esc(x.para)}`)}
+      ${!ef.incluidos.length && !ef.retirados.length && !ef.mudaram.length && !fr.incluidos.length && !fr.retirados.length && !fr.operador.length ? `<p class="empty">Nenhuma diferença entre esta versão e a composição atual.</p>` : ""}`;
+    $("cCsv").disabled = false;
+  } catch (e) { $("cRes").innerHTML = `<p class="erro-txt">Não foi possível comparar: ${esc(msgPlan(e))}</p>`; }
+  finally { b.disabled = false; b.textContent = "Comparar com a composição atual"; }
+});
+$("cCsv").addEventListener("click", () => {
+  if (!gComp) return; const ef = gComp.efetivo, fr = gComp.frota, L = [];
+  ef.incluidos.forEach(x => L.push(["Efetivo", "Incluído", x.r, x.n, "", [x.f, x.eq, x.resp].filter(Boolean).join(" · ")]));
+  ef.retirados.forEach(x => L.push(["Efetivo", "Retirado", x.r, x.n, [x.f, x.eq, x.resp].filter(Boolean).join(" · "), ""]));
+  ef.mudaram.forEach(x => L.push(["Efetivo", "Mudou", x.r, x.n, x.de, x.para]));
+  fr.incluidos.forEach(x => L.push(["Frota", "Incluído", x.p, x.d, "", x.o]));
+  fr.retirados.forEach(x => L.push(["Frota", "Retirado", x.p, x.d, x.o, ""]));
+  fr.operador.forEach(x => L.push(["Frota", "Troca de operador", x.p, x.d, x.de, x.para]));
+  baixarCsv(`comparacao-${$("cCant").value}-${hoje()}.csv`, ["Área", "Situação", "Matrícula/Placa", "Nome/Descrição", "Antes", "Agora"], L);
+});
 /* ---------- painel do administrador: quem tem acesso ao planejamento ---------- */
 let admCarregado = false, admUsuarios = [];
 const quandoBr = x => { const d = new Date(x); return x && !isNaN(d) ? agoraBr(d) : (x || ""); };
