@@ -345,6 +345,7 @@ optgroup{font-weight:700}
       <b style="font-size:.9rem">Liberar pessoa nova</b>
       <input type="text" id="admNome" placeholder="Nome" autocomplete="off">
       <input type="email" id="admEmail" placeholder="E-mail" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="check" style="background:transparent"><input type="checkbox" id="admConvite" checked><span>Enviar convite por e-mail 👍</span></label>
       <label class="check" style="background:transparent"><input type="checkbox" id="admNovoAdmin"><span>Também é administrador</span></label>
       <button type="button" class="btn primary" id="admAdd">Liberar acesso</button>
     </div>
@@ -1520,6 +1521,7 @@ function renderAcessos() {
         <button type="button" data-adm="${i}" data-op="liberado">${u.liberado ? "Bloquear acesso" : "Liberar acesso"}</button>
         <button type="button" data-adm="${i}" data-op="resetar">Zerar senha</button>
         <button type="button" data-adm="${i}" data-op="admin">${u.admin ? "Tirar admin" : "Tornar admin"}</button>
+        ${u.liberado ? `<button type="button" data-adm="${i}" data-op="convite">Enviar convite</button>` : ""}
       </div>
     </div>`).join("") : `<p class="empty">Ninguém cadastrado ainda.</p>`;
 }
@@ -1527,7 +1529,10 @@ async function acaoAcessos(corpo, msgOk) {
   try {
     const j = await planPost(Object.assign({ canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula }, corpo), 60000);
     if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
-    admUsuarios = j.usuarios || []; admCarregado = true; renderAcessos(); if (msgOk) toast(msgOk); return true;
+    admUsuarios = j.usuarios || []; admCarregado = true; renderAcessos();
+    if (corpo.convite) toast(j.convite === "enviado" ? `${msgOk ? msgOk + " " : ""}Convite enviado para ${corpo.email} 👍` : `${msgOk ? msgOk + " " : ""}O convite por e-mail não foi enviado. Tente de novo pelo botão Enviar convite.`);
+    else if (msgOk) toast(msgOk);
+    return true;
   } catch (e) { toast(e.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : e.message); return false; }
 }
 function carregarAcessos() { admCarregado = true; acaoAcessos({ acao: "plan_usuarios" }); }
@@ -1536,8 +1541,9 @@ $("admLista").addEventListener("click", async e => {
   const u = admUsuarios[+b.dataset.adm], op = b.dataset.op, corpo = { acao: "plan_usuario_salvar", email: u.email };
   if (op === "liberado") { corpo.liberado = !u.liberado; if (!confirm(`${corpo.liberado ? "Liberar" : "Bloquear"} o acesso de ${u.nome || u.email}?`)) return; }
   if (op === "resetar") { corpo.resetar = true; if (!confirm(`Zerar a senha de ${u.nome || u.email}? Ela volta para 123456 e a pessoa cria outra no próximo acesso.`)) return; }
+  if (op === "convite") { corpo.convite = true; if (!confirm(`Enviar o convite por e-mail para ${u.email}?`)) return; }
   if (op === "admin") { corpo.admin = !u.admin; if (!confirm(`${corpo.admin ? "Tornar" : "Tirar"} ${u.nome || u.email} ${corpo.admin ? "administrador" : "de administrador"}?`)) return; }
-  b.disabled = true; await acaoAcessos(corpo, "Acesso atualizado"); b.disabled = false;
+  b.disabled = true; await acaoAcessos(corpo, op === "convite" ? "" : "Acesso atualizado"); b.disabled = false;
 });
 $("admAdd").addEventListener("click", async () => {
   const nome = $("admNome").value.trim(), email = $("admEmail").value.trim().toLowerCase();
@@ -1545,7 +1551,7 @@ $("admAdd").addEventListener("click", async () => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Digite um e-mail válido"); return; }
   if (admUsuarios.some(u => u.email === email)) { toast("Esse e-mail já está na lista"); return; }
   const b = $("admAdd"); b.disabled = true; b.textContent = "Liberando…";
-  if (await acaoAcessos({ acao: "plan_usuario_salvar", email, nome, admin: $("admNovoAdmin").checked }, `${nome.split(" ")[0]} liberado. Senha inicial: 123456`)) { $("admNome").value = ""; $("admEmail").value = ""; $("admNovoAdmin").checked = false; }
+  if (await acaoAcessos({ acao: "plan_usuario_salvar", email, nome, admin: $("admNovoAdmin").checked, convite: $("admConvite").checked }, `${nome.split(" ")[0]} liberado (senha inicial 123456).`)) { $("admNome").value = ""; $("admEmail").value = ""; $("admNovoAdmin").checked = false; $("admConvite").checked = true; }
   b.disabled = false; b.textContent = "Liberar acesso";
 });
 $("planCanteiroPainel").addEventListener("change", async e => {
