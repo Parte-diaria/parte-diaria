@@ -301,15 +301,15 @@ optgroup{font-weight:700}
 <div id="viewPlan" hidden>
   <section class="block" id="planEntrar">
     <h2>Planejamento do canteiro</h2>
-    <p class="empty" style="margin-top:0">Envio da composição das equipes (toda sexta-feira). Entre com a senha do seu canteiro (no primeiro acesso, a senha padrão que o responsável passou). Precisa de internet.</p>
+    <p class="empty" style="margin-top:0">Envio da composição das equipes (toda sexta-feira). Entre com o seu e-mail liberado e a sua senha (no primeiro acesso, a senha padrão que o responsável passou). Precisa de internet.</p>
     <label class="f">Canteiro<select id="planCanteiro"></select></label>
-    <label class="f" style="margin-top:10px">Sua matrícula<input type="text" id="planReg" inputmode="numeric" autocomplete="off"></label>
-    <label class="f" style="margin-top:10px">Senha do canteiro<input type="password" id="planCodigo" autocomplete="current-password"></label>
+    <label class="f" style="margin-top:10px">Seu e-mail<input type="email" id="planReg" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label class="f" style="margin-top:10px">Sua senha<input type="password" id="planCodigo" autocomplete="current-password"></label>
     <button type="button" class="btn primary" id="planEntrarBtn" style="width:100%;margin-top:12px">Entrar</button>
     <button type="button" class="add" id="planVoltar">Voltar para a parte diária</button>
   </section>
   <section class="block" id="planSenha" hidden>
-    <h2 id="planSenhaTit">Crie a senha do canteiro</h2>
+    <h2 id="planSenhaTit">Crie a sua senha</h2>
     <p class="empty" style="margin-top:0" id="planSenhaTxt">Este é o primeiro acesso com a senha padrão. Crie a senha que o planejamento deste canteiro vai usar daqui para a frente (mínimo 6 letras ou números).</p>
     <label class="f">Nova senha<input type="password" id="planNova" autocomplete="new-password"></label>
     <label class="f" style="margin-top:10px">Repita a nova senha<input type="password" id="planNova2" autocomplete="new-password"></label>
@@ -319,6 +319,7 @@ optgroup{font-weight:700}
   <section class="block" id="planPainel" hidden>
     <h2 id="planTitulo">Composição</h2>
     <p class="usuario-linha" id="planQuem"></p>
+    <label class="f">Trocar de canteiro<select id="planCanteiroPainel"></select></label>
     <div class="plan-cards" id="planResumo"></div>
     <p class="empty" style="margin:12px 0 4px">Envie a composição da semana (Excel .xlsx ou .csv). Os veículos saem da própria composição: coluna R, no formato <b>descrição / placa</b> (ou código/TAG). Um arquivo só basta.</p>
     <label class="f">1. Composição de efetivo<input type="file" id="planArquivo" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
@@ -326,7 +327,7 @@ optgroup{font-weight:700}
     <p class="empty" id="planArqInfo"></p>
     <div id="planPrevia"></div>
     <button type="button" class="btn primary" id="planGravar" style="width:100%;margin-top:12px" hidden>Gravar composição</button>
-    <button type="button" class="add" id="planTrocarSenha">Trocar a senha do canteiro</button>
+    <button type="button" class="add" id="planTrocarSenha">Trocar a minha senha</button>
     <button type="button" class="add" id="planSair">Sair do planejamento</button>
   </section>
 </div>
@@ -1437,7 +1438,7 @@ async function planPost(corpo, ms) {
   const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(Object.assign({ chave: CHAVE }, corpo)) }), ms || 60000);
   return await r.json();
 }
-const ERROS_PLAN = { codigo: "Senha ou matrícula sem acesso a este canteiro.", trocar_senha: "Crie a senha do canteiro antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
+const ERROS_PLAN = { codigo: "E-mail ou senha errados.", sem_acesso: "Seu e-mail não está liberado para o planejamento. Fale com o responsável.", trocar_senha: "Crie a sua senha antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
 function mostrarPlan() {
   $("viewForm").hidden = true; $("viewHist").hidden = true; $("viewPlan").hidden = false; $("bar").style.display = "none";
   $("tabForm").setAttribute("aria-pressed", false); $("tabHist").setAttribute("aria-pressed", false); window.scrollTo(0, 0);
@@ -1449,26 +1450,29 @@ function renderPlanCanteiros() {
   sel.innerHTML = canteiros.length ? `<option value="">Escolha o canteiro</option>` + canteiros.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")
     : `<option value="">${navigator.onLine ? "Carregando canteiros…" : "Sem internet"}</option>`;
   if (canteiros.includes(atual)) sel.value = atual;
-  if (!$("planReg").value && usuario) $("planReg").value = usuario.reg;
+  const sp = $("planCanteiroPainel"); sp.innerHTML = canteiros.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if (plan && plan.canteiro) sp.value = canteiros.find(c => norm(c) === norm(plan.canteiro)) || "";
 }
 let planTrocando = false;
 function renderPlan() {
   const dentro = !!(plan && plan.ok), senha = dentro && (plan.trocarSenha || planTrocando);
   $("planEntrar").hidden = dentro; $("planSenha").hidden = !senha; $("planPainel").hidden = !dentro || senha;
   $("planSenhaCancelar").hidden = !!(plan && plan.trocarSenha);
-  $("planSenhaTit").textContent = plan && plan.trocarSenha ? "Crie a senha do canteiro" : "Trocar a senha do canteiro";
-  $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o primeiro acesso com a senha padrão. Crie a senha que o planejamento deste canteiro vai usar daqui para a frente (mínimo 6 letras ou números)."
-    : "A senha nova vale para todo o planejamento deste canteiro (mínimo 6 letras ou números).";
+  $("planSenhaTit").textContent = plan && plan.trocarSenha ? "Crie a sua senha" : "Trocar a minha senha";
+  $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o seu primeiro acesso, com a senha padrão. Crie a sua senha pessoal (mínimo 6 letras ou números). Ela vale para todos os canteiros."
+    : "A senha nova é só sua e vale para todos os canteiros (mínimo 6 letras ou números).";
   if (!dentro || senha) return;
   $("planTitulo").textContent = "Composição · " + plan.canteiro;
+  renderPlanCanteiros();
   const u = plan.ultimo;
-  $("planQuem").innerHTML = `Entrou como <b>${esc(plan.nome || plan.matricula)}</b> (${esc(plan.matricula)})${plan.admin ? " · acesso geral" : ""} · último envio: ${u ? `<b>${esc(agoraBr(u.data))}</b> por ${esc(u.nome)}` : "nenhum pelo app"}`;
+  $("planQuem").innerHTML = `Entrou como <b>${esc(plan.nome || plan.matricula)}</b> (${esc(plan.matricula)}) · último envio: ${u ? `<b>${esc(agoraBr(u.data))}</b> por ${esc(u.nome)}` : "nenhum pelo app"}`;
   const r = plan.resumo || {};
   $("planResumo").innerHTML = `<div><b>${r.pessoas ?? "-"}</b><span>pessoas ativas</span></div><div><b>${r.encarregados ?? "-"}</b><span>encarregados</span></div><div><b>${r.veiculos ?? "-"}</b><span>veículos</span></div>`;
 }
 $("planEntrarBtn").addEventListener("click", async () => {
-  const c = $("planCanteiro").value, reg = $("planReg").value.trim(), cod = $("planCodigo").value.trim();
-  if (!c || !reg || !cod) { toast("Preencha canteiro, matrícula e senha"); return; }
+  const c = $("planCanteiro").value, reg = $("planReg").value.trim().toLowerCase(), cod = $("planCodigo").value.trim();
+  if (!c || !reg || !cod) { toast("Preencha canteiro, e-mail e senha"); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reg)) { toast("Digite um e-mail válido"); return; }
   const b = $("planEntrarBtn"); b.disabled = true; b.textContent = "Entrando…";
   try {
     const j = await planPost({ acao: "plan_entrar", canteiro: c, codigo: cod, matricula: reg });
@@ -1479,6 +1483,18 @@ $("planEntrarBtn").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
 $("planVoltar").addEventListener("click", () => mostrarAba(false));
+$("planCanteiroPainel").addEventListener("change", async e => {
+  const c = e.target.value; if (!plan || !c || norm(c) === norm(plan.canteiro)) return;
+  if ((planArq || planFrota) && !confirm(`Trocar para ${c}? Os arquivos escolhidos para ${plan.canteiro} saem da tela.`)) { e.target.value = plan.canteiro; return; }
+  e.target.disabled = true;
+  try {
+    const j = await planPost({ acao: "plan_entrar", canteiro: c, codigo: plan.codigo, matricula: plan.matricula });
+    if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
+    plan = Object.assign(j, { matricula: plan.matricula, codigo: plan.codigo }); try { sessionStorage.setItem(K_PLAN, JSON.stringify(plan)); } catch (_) { }
+    limparArquivosPlan(); renderPlan(); toast("Canteiro " + c);
+  } catch (err) { e.target.value = plan.canteiro; toast(err.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : err.message); }
+  finally { e.target.disabled = false; }
+});
 $("planTrocarSenha").addEventListener("click", () => { planTrocando = true; renderPlan(); $("planNova").focus(); });
 $("planSenhaCancelar").addEventListener("click", () => { planTrocando = false; $("planNova").value = $("planNova2").value = ""; renderPlan(); });
 $("planSenhaBtn").addEventListener("click", async () => {
@@ -1491,7 +1507,7 @@ $("planSenhaBtn").addEventListener("click", async () => {
     if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
     plan.codigo = n1; plan.trocarSenha = false; planTrocando = false; $("planNova").value = $("planNova2").value = "";
     try { sessionStorage.setItem(K_PLAN, JSON.stringify(plan)); } catch (e) { }
-    renderPlan(); toast("Senha do canteiro " + plan.canteiro + " salva. Use ela nos próximos acessos.");
+    renderPlan(); toast("Senha salva. Use ela nos próximos acessos, em qualquer canteiro.");
   } catch (e) { toast(e.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : e.message); }
   finally { b.disabled = false; b.textContent = "Salvar senha"; }
 });
