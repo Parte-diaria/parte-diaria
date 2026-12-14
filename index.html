@@ -1192,14 +1192,23 @@ $("prodItens").addEventListener("click", e => {
   document.querySelectorAll("#prodItens .torres-grade").forEach((g, k) => { if (rolagem[k]) g.scrollTop = rolagem[k]; });
 });
 /* texto da produção para o PDF e uma linha por torre para a planilha */
+/* nome completo do que foi executado: nas frentes em que a produção usa os itens da própria atividade
+   (montagem, lançamento, comissionamento, canteiro, pátio) entra também a atividade. Ex.: "Pré-Montagem – Estaiadas" */
+function rotuloAtv(atividade, atv) {
+  const partes = String(atividade || "").split(" - "), g = norm(partes[0]);
+  if (!atv || ["OBRA CIVIL", "PRELIMINAR", "TOPOGRAFIA"].includes(g)) return atv;
+  let sub = (partes[1] || partes[0] || "").trim();
+  if (sub && sub === sub.toUpperCase()) sub = sub.charAt(0) + sub.slice(1).toLowerCase();
+  return sub && !norm(atv).includes(norm(sub)) ? `${sub} – ${atv}` : atv;
+}
 function textoProducao(r) {
-  const l = r.semProducao ? ["SEM PRODUÇÃO NO DIA."] : (r.prod || []).filter(it => it.atv).map(it => `${it.circ ? it.circ + " · " : ""}${it.atv}${it.torres.length ? ": torres " + it.torres.join(", ") : ""}`);
+  const l = r.semProducao ? ["SEM PRODUÇÃO NO DIA."] : (r.prod || []).filter(it => it.atv).map(it => `${it.circ ? it.circ + " · " : ""}${rotuloAtv(r.atividade, it.atv)}${it.torres.length ? ": torres " + it.torres.join(", ") : ""}`);
   if (r.producao) l.push("Obs.: " + r.producao);
   return l.join("\n");
 }
 function linhasProducao(r) {
   if (r.semProducao) return [{ atividade: "SEM PRODUÇÃO", circuito: "", trecho: "", torre: "", obs: r.producao || "" }];
-  return (r.prod || []).filter(it => it.atv).flatMap(it => (it.torres.length ? it.torres : [""]).map(t => ({ atividade: it.atv, circuito: it.circ || "", trecho: t ? trechoDaTorre(t, it.circ) : "", torre: t, obs: r.producao || "" })));
+  return (r.prod || []).filter(it => it.atv).flatMap(it => (it.torres.length ? it.torres : [""]).map(t => ({ atividade: rotuloAtv(r.atividade, it.atv), frente: r.atividade || "", circuito: it.circ || "", trecho: t ? trechoDaTorre(t, it.circ) : "", torre: t, obs: r.producao || "" })));
 }
 
 function mostrarAba(h) {
@@ -1212,7 +1221,7 @@ $("tabForm").addEventListener("click", () => mostrarAba(false));
 $("tabHist").addEventListener("click", () => { renderFila(); mostrarAba(true); });
 
 /* ---------- PDF ---------- */
-function atvsDaProducao(rec) { return [...new Set((rec.prod || []).map(it => it.atv).filter(Boolean))]; }
+function atvsDaProducao(rec) { return [...new Set((rec.prod || []).map(it => rotuloAtv(rec.atividade, it.atv)).filter(Boolean))]; }
 function recPdf(rec) {
   const feitas = atvsDaProducao(rec), novo = !!(rec.prod && (rec.prod.length || rec.semProducao));
   return Object.assign({}, rec, { opcoes: novo ? feitas : OPCOES[rec.atividade] || [], atividades: novo ? feitas : rec.atividades || [], outraAtv: novo ? "" : rec.outraAtv, producao: rec.prod || rec.semProducao ? textoProducao(rec) : rec.producao });
