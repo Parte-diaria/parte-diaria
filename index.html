@@ -320,9 +320,9 @@ optgroup{font-weight:700}
     <h2 id="planTitulo">Composição</h2>
     <p class="usuario-linha" id="planQuem"></p>
     <div class="plan-cards" id="planResumo"></div>
-    <p class="empty" style="margin:12px 0 4px">Envie os dois arquivos da semana (Excel .xlsx ou .csv). Se o efetivo e a frota estiverem no mesmo Excel, em abas diferentes, basta escolher ele no 1.</p>
+    <p class="empty" style="margin:12px 0 4px">Envie a composição da semana (Excel .xlsx ou .csv). Os veículos saem da própria composição: coluna R, no formato <b>descrição / placa</b> (ou código/TAG). Um arquivo só basta.</p>
     <label class="f">1. Composição de efetivo<input type="file" id="planArquivo" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
-    <label class="f" style="margin-top:10px">2. Composição de frota<input type="file" id="planArqFrota" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+    <label class="f" style="margin-top:10px">2. Frota em arquivo separado (opcional: só se a frota não estiver na coluna R)<input type="file" id="planArqFrota" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
     <p class="empty" id="planArqInfo"></p>
     <div id="planPrevia"></div>
     <button type="button" class="btn primary" id="planGravar" style="width:100%;margin-top:12px" hidden>Gravar composição</button>
@@ -1392,6 +1392,27 @@ function tabelaComposicao(abas) {
   return melhor;
 }
 
+// frota tirada da própria composição: coluna R (ou VEÍCULO/EQUIPAMENTO) = "descrição / placa"
+const SEM_VEIC = ["", "-", "--", "N/A", "NA", "0", "SEM", "SEM VEICULO", "NAO", "NAO TEM", "NENHUM"];
+function frotaDaComposicao(tab) {
+  const cabN = tab.cab.map(nCab), achar = l => cabN.findIndex(x => l.includes(x));
+  let iV = 17; // coluna R
+  if (!tab.linhas.some(l => String(l[17] ?? "").includes("/"))) { const k = cabN.findIndex(x => /VEICULO|EQUIPAMENTO|FROTA/.test(x) && !/MATRICULA/.test(x)); if (k >= 0) iV = k; }
+  const iM = cabN.indexOf("MATRICULA"), iN = cabN.indexOf("NOME"), iF = achar(["FUNCAO", "CARGO"]), iE = achar(["EQUIPE"]), iR = achar(["RESPONSAVEL", "ENCARREGADO"]);
+  const porPlaca = {};
+  tab.linhas.forEach(l => {
+    const bruto = String(l[iV] ?? "").replace(/\s+/g, " ").trim(); if (SEM_VEIC.includes(norm(bruto))) return;
+    const k = bruto.lastIndexOf("/"), desc = (k >= 0 ? bruto.slice(0, k) : bruto).trim(), placa = (k >= 0 ? bruto.slice(k + 1) : bruto).trim();
+    if (!placa) return;
+    const op = /MOTORISTA|OPERADOR/.test(norm(iF >= 0 ? l[iF] : ""));
+    const chave = placa.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (porPlaca[chave] && (porPlaca[chave].op || !op)) return; // mesmo veículo em várias pessoas: fica o motorista/operador
+    porPlaca[chave] = { op, linha: [placa.toUpperCase(), (desc || placa).toUpperCase(), l[iM] ?? "", l[iN] ?? "", iE >= 0 ? l[iE] ?? "" : "", iR >= 0 ? l[iR] ?? "" : ""] };
+  });
+  const linhas = Object.values(porPlaca).map(x => x.linha);
+  return linhas.length ? { aba: tab.aba + " (coluna " + (iV < 26 ? String.fromCharCode(65 + iV) : iV + 1) + ")", cab: ["PLACA", "DESCRICAO", "MATRICULA OPERADOR", "OPERADOR", "EQUIPE", "RESPONSAVEL"], linhas } : null;
+}
+
 // aba com o cabeçalho PLACA (composição de frota); devolve cabeçalho e linhas
 const nCab = x => norm(x).replace(/\s*\/\s*/g, "/").replace(/_/g, " ");
 const CAB_PLACA = ["PLACA", "PLACA/PREFIXO", "PREFIXO", "TAG", "PATRIMONIO"];
@@ -1514,7 +1535,7 @@ function renderPrevia(pv, gravado, fr) {
 }
 function infoArquivos(msg) {
   const linha = (n, t, extra) => `<div>${n}. ${t ? `<b>${esc(t.nome)}</b> · aba ${esc(t.aba)}: ${t.linhas.length} linhas${extra || ""}` : `<span style="color:var(--danger)">falta escolher</span>`}</div>`;
-  $("planArqInfo").innerHTML = linha(1, planArq) + linha(2, planFrota, planFrotaAuto ? " (achada no mesmo Excel do efetivo)" : "") + (msg ? `<div>${esc(msg)}</div>` : "");
+  $("planArqInfo").innerHTML = linha(1, planArq) + linha(2, planFrota, planFrotaAuto ? " (veículos tirados da composição)" : "") + (msg ? `<div>${esc(msg)}</div>` : "");
 }
 async function conferirArquivos() {
   $("planGravar").hidden = true; $("planPrevia").innerHTML = "";
@@ -1534,7 +1555,7 @@ $("planArquivo").addEventListener("change", async e => {
     const abas = await lerPlanilha(f), tab = tabelaComposicao(abas);
     if (!tab) { infoArquivos("O arquivo de efetivo não tem a coluna MATRICULA nas primeiras linhas."); return; }
     planArq = Object.assign(tab, { nome: f.name });
-    if (!planFrota) { const fr = tabelaFrota(abas, tab.aba); if (fr) { planFrota = Object.assign(fr, { nome: f.name }); planFrotaAuto = true; } }
+    if (!planFrota) { const fr = frotaDaComposicao(tab) || tabelaFrota(abas, tab.aba); if (fr) { planFrota = Object.assign(fr, { nome: f.name }); planFrotaAuto = true; } }
     conferirArquivos();
   } catch (err) { infoArquivos("Não foi possível ler o arquivo: " + err.message); }
 });
