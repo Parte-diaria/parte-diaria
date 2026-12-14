@@ -929,6 +929,7 @@ function aplicarEncarregado(enc) {
 const simples = ["data", "controle", "hChegPiq", "hSaiPiq", "hChegCant", "outraAtv", "ddsSeg", "ddsMA", "producao"];
 function renderForm() {
   simples.forEach(f => { $(f).value = state[f] ?? ""; });
+  $("data").max = hoje();
   $("responsavelSel").value = state.responsavelReg || "";
   $("responsavelTxt").value = state.responsavel || "";
   $("infoEquipe").hidden = !state.responsavel;
@@ -962,7 +963,7 @@ function renderEquipe() {
         <button type="button" class="icon-btn" data-remove-p="${i}" aria-label="Remover ${esc(p.nome)}">Remover</button>
       </div>
       <div class="status">${STATUS.map(s => `<button type="button" data-s="${s}" data-pi="${i}" aria-pressed="${p.status === s}">${s}</button>`).join("")}</div>
-      <div class="p-obs"><input type="text" data-obs="${i}" value="${esc(p.obs)}" placeholder="${p.status && p.status !== "Presente" ? "Observação (obrigatória)" : "Observação (opcional)"}"></div>
+      <div class="p-obs"><input type="text" data-obs="${i}" value="${esc(p.obs)}" placeholder="Observação (opcional)"></div>
     </div>`).join("") : `<p class="empty">Escolha o encarregado: a equipe dele entra aqui.</p>`;
 }
 function renderVeiculos() {
@@ -1015,17 +1016,18 @@ document.querySelectorAll(".seg[data-field]").forEach(el => el.addEventListener(
 $("equipe").addEventListener("click", e => {
   const s = e.target.closest("[data-s]");
   if (s) {
-    const p = state.equipe[+s.dataset.pi];
-    if (s.dataset.s === NFP && p.reg && !p.soHoje && state.responsavelReg && p.status !== NFP) toast(`${p.nome.split(" ")[0]} sai da composição desta equipe quando a parte for salva`);
+    const i = +s.dataset.pi, p = state.equipe[i];
+    if (s.dataset.s === NFP) { removerPessoa(i); return; }
     p.status = s.dataset.s; renderEquipe(); salvarRascunho(); return;
   }
   const r = e.target.closest("[data-remove-p]");
-  if (r) {
-    const i = +r.dataset.removeP, p = state.equipe[i];
-    if (!p.reg || p.soHoje || !state.responsavelReg) { if (confirm(`Remover ${p.nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } return; }
-    abrirModalTirar(i);
-  }
+  if (r) removerPessoa(+r.dataset.removeP);
 });
+function removerPessoa(i) {
+  const p = state.equipe[i];
+  if (!p.reg || p.soHoje || !state.responsavelReg) { if (confirm(`Remover ${p.nome} desta parte diária?`)) { state.equipe.splice(i, 1); renderEquipe(); salvarRascunho(); } return; }
+  abrirModalTirar(i);
+}
 $("equipe").addEventListener("input", e => { const i = e.target.dataset.obs; if (i !== undefined) { state.equipe[+i].obs = e.target.value; salvarRascunho(); } });
 let tirarIdx = -1;
 function abrirModalTirar(i) { tirarIdx = i; $("modalTxt").textContent = `Tirar ${state.equipe[i].nome}:`; $("modalTirar").hidden = false; $("tirarDeVez").focus(); }
@@ -1242,15 +1244,22 @@ function apontar(msg, el, foco) {
 function validar(soPdf) {
   if (!soPdf && !entrou()) { toast("Antes, escolha o canteiro e informe a sua matrícula"); renderUsuario(); window.scrollTo(0, 0); return false; }
   if (!state.data) return apontar("Preencha a data", $("data"), $("data"));
+  if (state.data > hoje()) return apontar("A data não pode ser depois de hoje", $("data"), $("data"));
   if (!state.responsavel.trim()) return apontar("Escolha o encarregado", $("responsavelSel").hidden ? $("responsavelTxt") : $("responsavelSel"));
   if (soPdf) return true;
   if (!state.atividade) return apontar("Escolha a atividade", $("atividade"), $("atividade"));
+  for (const [f, nome] of [["hChegPiq", "a hora de chegada ao piquete"], ["hSaiPiq", "a hora de saída do piquete"], ["hChegCant", "a hora de chegada ao canteiro"]])
+    if (!state[f]) return apontar("Preencha " + nome, $(f).closest("label"), $(f));
+  for (const [f, nome] of [["climaManha", "o clima de manhã"], ["climaTarde", "o clima à tarde"], ["acesso", "a condição do acesso"]])
+    if (!state[f]) return apontar("Marque " + nome, document.querySelector(`.seg[data-field="${f}"]`).closest(".seg-group"));
+  for (const [f, nome] of [["ddsSeg", "o tempo de DDS de segurança"], ["ddsMA", "o tempo de DDS de meio ambiente"]])
+    if (String(state[f] ?? "").trim() === "") return apontar("Preencha " + nome + " (minutos)", $(f).closest("label"), $(f));
   // equipe: todo mundo marcado; quem não está presente precisa de observação
   if (!state.equipe.length) return apontar("A equipe está vazia: escolha o encarregado ou adicione as pessoas", $("equipe"));
   const semMarca = state.equipe.findIndex(p => !p.status);
   if (semMarca >= 0) { const n = state.equipe.filter(p => !p.status).length; return apontar(`Marque a presença de todos: falta${n > 1 ? "m" : ""} ${n} (${state.equipe[semMarca].nome})`, document.querySelector(`[data-pidx="${semMarca}"]`)); }
-  const semObs = state.equipe.findIndex(p => p.status !== "Presente" && !String(p.obs || "").trim());
-  if (semObs >= 0) { const p = state.equipe[semObs]; return apontar(`Escreva a observação de ${p.nome} (${p.status})`, document.querySelector(`[data-pidx="${semObs}"]`), document.querySelector(`[data-obs="${semObs}"]`)); }
+  const nfp = state.equipe.findIndex(p => p.status === NFP);
+  if (nfp >= 0) { removerPessoa(nfp); return false; }
   // produção: atividade, circuito e torres
   if (!state.semProducao) {
     if (!(state.prod || []).length) return apontar("Lance a produção: atividade, circuito e torres (ou marque Sem produção hoje)", $("blocoProducao"));
