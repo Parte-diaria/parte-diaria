@@ -943,7 +943,9 @@ function renderForm() {
     el.innerHTML = SEGS[f].map(o => `<button type="button" data-v="${o}" aria-pressed="${state[f] === o}">${o}</button>`).join("");
   });
   renderEquipe(); renderVeiculos(); renderProducao();
-  $("editing").textContent = editingId ? `Editando a parte diária de ${fmtData(state.data)}` : "";
+  const env = state.responsavel && parteJaEnviada();
+  $("editing").textContent = env ? `Parte diária já enviada neste dia (${fmtData(state.data)}). Não pode ser enviada de novo.` : editingId ? `Editando a parte diária de ${fmtData(state.data)}` : "";
+  $("editing").style.color = env ? "var(--danger)" : ""; $("editing").style.fontWeight = env ? "700" : "";
 }
 function renderOpcoes() {
   const ops = OPCOES[state.atividade] || [];
@@ -982,7 +984,7 @@ function renderVeiculos() {
 
 /* ---------- eventos do formulário ---------- */
 $("atividade").innerHTML = `<option value="">Escolha a atividade</option>` + ATIVIDADES.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
-simples.forEach(f => $(f).addEventListener("input", e => { state[f] = e.target.value; salvarRascunho(); }));
+simples.forEach(f => $(f).addEventListener("input", e => { state[f] = e.target.value; salvarRascunho(); if (f === "data") renderForm(); }));
 $("responsavelSel").addEventListener("change", e => {
   const enc = acharEnc(e.target.value);
   if (!enc) { Object.assign(state, { responsavel: "", responsavelReg: "", obra: "", equipeNome: "", canteiro: "" }); renderForm(); salvarRascunho(); return; }
@@ -1274,7 +1276,9 @@ function validar(soPdf) {
   return true;
 }
 function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg || norm(s.responsavel).replace(/[^A-Z0-9]/g, "").slice(0, 30)); }
+function parteJaEnviada() { const i = lerFila()[editingId || idParte(state)]; return !!(i && i.enviada); }
 $("saveBtn").addEventListener("click", async () => {
+  if (parteJaEnviada()) { toast(`Parte diária já enviada neste dia (${fmtData(state.data)} · ${state.responsavel}).`); renderForm(); return; }
   if (!validar()) return;
   const id = editingId || idParte(state);
   const ajustes = calcularAjustes(state, id);
