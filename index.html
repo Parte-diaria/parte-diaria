@@ -158,6 +158,13 @@ body.sem-login #bar{display:none!important}
 .plan-erro{background:color-mix(in srgb,var(--danger) 14%,var(--surface));color:var(--danger);border-radius:10px;padding:8px 12px;margin:8px 0}
 .plan-ok{color:var(--primary);font-weight:600}
 .plan-sub{font-size:1rem;margin:16px 0 4px;color:var(--ink)}
+.adm-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+.adm-item.bloq{opacity:.65}
+.adm-item .p-meta{overflow-wrap:anywhere}
+.adm-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.adm-acoes button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer}
+.chip.adm{background:var(--primary);color:var(--primary-ink)}
+.chip.bloq{background:var(--danger);color:#fff}
 /* produção por torre */
 .prod-item{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
 .prod-item .v-top{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted);font-weight:600}
@@ -329,6 +336,18 @@ optgroup{font-weight:700}
     <button type="button" class="btn primary" id="planGravar" style="width:100%;margin-top:12px" hidden>Gravar composição</button>
     <button type="button" class="add" id="planTrocarSenha">Trocar a minha senha</button>
     <button type="button" class="add" id="planSair">Sair do planejamento</button>
+  </section>
+  <section class="block" id="planAdmin" hidden>
+    <h2>Acessos ao planejamento <span class="count" id="admCount"></span></h2>
+    <p class="empty" style="margin-top:0">Só o administrador vê esta parte. Quem está liberado entra em qualquer canteiro. Pessoa nova começa com a senha 123456 e cria a dela no primeiro acesso.</p>
+    <div id="admLista"><p class="empty">Carregando…</p></div>
+    <div class="add-form open" style="margin-top:10px">
+      <b style="font-size:.9rem">Liberar pessoa nova</b>
+      <input type="text" id="admNome" placeholder="Nome" autocomplete="off">
+      <input type="email" id="admEmail" placeholder="E-mail" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="check" style="background:transparent"><input type="checkbox" id="admNovoAdmin"><span>Também é administrador</span></label>
+      <button type="button" class="btn primary" id="admAdd">Liberar acesso</button>
+    </div>
   </section>
 </div>
 </main>
@@ -1438,7 +1457,7 @@ async function planPost(corpo, ms) {
   const r = await comPrazo(fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(Object.assign({ chave: CHAVE }, corpo)) }), ms || 60000);
   return await r.json();
 }
-const ERROS_PLAN = { codigo: "E-mail ou senha errados.", sem_acesso: "Seu e-mail não está liberado para o planejamento. Fale com o responsável.", trocar_senha: "Crie a sua senha antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
+const ERROS_PLAN = { sem_admin: "Só o administrador pode mexer nos acessos.", proprio: "Você não pode bloquear nem tirar o seu próprio acesso de administrador.", email: "E-mail inválido.", codigo: "E-mail ou senha errados.", sem_acesso: "Seu e-mail não está liberado para o planejamento. Fale com o responsável.", trocar_senha: "Crie a sua senha antes de enviar.", senha_fraca: "A senha precisa ter pelo menos 6 caracteres e não pode ser 123456.", bloqueado: "Muitas tentativas erradas. Tente de novo em 1 hora.", canteiro: "Canteiro não encontrado.", chave: "Chave errada no app. Avise o responsável.", arquivo: "O arquivo não pode ser gravado: veja os erros acima." };
 function mostrarPlan() {
   $("viewForm").hidden = true; $("viewHist").hidden = true; $("viewPlan").hidden = false; $("bar").style.display = "none";
   $("tabForm").setAttribute("aria-pressed", false); $("tabHist").setAttribute("aria-pressed", false); window.scrollTo(0, 0);
@@ -1461,11 +1480,13 @@ function renderPlan() {
   $("planSenhaTit").textContent = plan && plan.trocarSenha ? "Crie a sua senha" : "Trocar a minha senha";
   $("planSenhaTxt").textContent = plan && plan.trocarSenha ? "Este é o seu primeiro acesso, com a senha padrão. Crie a sua senha pessoal (mínimo 6 letras ou números). Ela vale para todos os canteiros."
     : "A senha nova é só sua e vale para todos os canteiros (mínimo 6 letras ou números).";
+  $("planAdmin").hidden = !dentro || senha || !plan.admin;
   if (!dentro || senha) return;
+  if (plan.admin && !admCarregado) carregarAcessos();
   $("planTitulo").textContent = "Composição · " + plan.canteiro;
   renderPlanCanteiros();
   const u = plan.ultimo;
-  $("planQuem").innerHTML = `Entrou como <b>${esc(plan.nome || plan.matricula)}</b> (${esc(plan.matricula)}) · último envio: ${u ? `<b>${esc(agoraBr(u.data))}</b> por ${esc(u.nome)}` : "nenhum pelo app"}`;
+  $("planQuem").innerHTML = `Entrou como <b>${esc(plan.nome || plan.matricula)}</b> (${esc(plan.matricula)})${plan.admin ? " · <b>administrador</b>" : ""} · último envio: ${u ? `<b>${esc(agoraBr(u.data))}</b> por ${esc(u.nome)}` : "nenhum pelo app"}`;
   const r = plan.resumo || {};
   $("planResumo").innerHTML = `<div><b>${r.pessoas ?? "-"}</b><span>pessoas ativas</span></div><div><b>${r.encarregados ?? "-"}</b><span>encarregados</span></div><div><b>${r.veiculos ?? "-"}</b><span>veículos</span></div>`;
 }
@@ -1483,6 +1504,50 @@ $("planEntrarBtn").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
 $("planVoltar").addEventListener("click", () => mostrarAba(false));
+/* ---------- painel do administrador: quem tem acesso ao planejamento ---------- */
+let admCarregado = false, admUsuarios = [];
+const quandoBr = x => { const d = new Date(x); return x && !isNaN(d) ? agoraBr(d) : (x || ""); };
+function renderAcessos() {
+  const lib = admUsuarios.filter(u => u.liberado).length;
+  $("admCount").textContent = admUsuarios.length ? `${lib} liberados de ${admUsuarios.length}` : "";
+  $("admLista").innerHTML = admUsuarios.length ? admUsuarios.map((u, i) => `
+    <div class="adm-item ${u.liberado ? "" : "bloq"}">
+      <div class="p-name">${esc(u.nome || "(sem nome)")} ${u.admin ? `<span class="chip adm">admin</span>` : ""} ${u.liberado ? "" : `<span class="chip bloq">bloqueado</span>`}</div>
+      <div class="p-meta">${esc(u.email)}</div>
+      <div class="p-meta">${u.senhaPadrao ? "Ainda não criou a senha (123456)" : "Senha criada"} · último acesso: ${u.ultimo ? esc(quandoBr(u.ultimo)) : "nunca"}</div>
+      ${u.situacao ? `<div class="p-meta">${esc(u.situacao)}</div>` : ""}
+      <div class="adm-acoes">
+        <button type="button" data-adm="${i}" data-op="liberado">${u.liberado ? "Bloquear acesso" : "Liberar acesso"}</button>
+        <button type="button" data-adm="${i}" data-op="resetar">Zerar senha</button>
+        <button type="button" data-adm="${i}" data-op="admin">${u.admin ? "Tirar admin" : "Tornar admin"}</button>
+      </div>
+    </div>`).join("") : `<p class="empty">Ninguém cadastrado ainda.</p>`;
+}
+async function acaoAcessos(corpo, msgOk) {
+  try {
+    const j = await planPost(Object.assign({ canteiro: plan.canteiro, codigo: plan.codigo, matricula: plan.matricula }, corpo), 60000);
+    if (!j.ok) throw new Error(ERROS_PLAN[j.erro] || j.erro || "falha");
+    admUsuarios = j.usuarios || []; admCarregado = true; renderAcessos(); if (msgOk) toast(msgOk); return true;
+  } catch (e) { toast(e.message === "tempo" ? "Sem resposta da planilha. Tente de novo." : e.message); return false; }
+}
+function carregarAcessos() { admCarregado = true; acaoAcessos({ acao: "plan_usuarios" }); }
+$("admLista").addEventListener("click", async e => {
+  const b = e.target.closest("[data-adm]"); if (!b) return;
+  const u = admUsuarios[+b.dataset.adm], op = b.dataset.op, corpo = { acao: "plan_usuario_salvar", email: u.email };
+  if (op === "liberado") { corpo.liberado = !u.liberado; if (!confirm(`${corpo.liberado ? "Liberar" : "Bloquear"} o acesso de ${u.nome || u.email}?`)) return; }
+  if (op === "resetar") { corpo.resetar = true; if (!confirm(`Zerar a senha de ${u.nome || u.email}? Ela volta para 123456 e a pessoa cria outra no próximo acesso.`)) return; }
+  if (op === "admin") { corpo.admin = !u.admin; if (!confirm(`${corpo.admin ? "Tornar" : "Tirar"} ${u.nome || u.email} ${corpo.admin ? "administrador" : "de administrador"}?`)) return; }
+  b.disabled = true; await acaoAcessos(corpo, "Acesso atualizado"); b.disabled = false;
+});
+$("admAdd").addEventListener("click", async () => {
+  const nome = $("admNome").value.trim(), email = $("admEmail").value.trim().toLowerCase();
+  if (!nome) { toast("Digite o nome"); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Digite um e-mail válido"); return; }
+  if (admUsuarios.some(u => u.email === email)) { toast("Esse e-mail já está na lista"); return; }
+  const b = $("admAdd"); b.disabled = true; b.textContent = "Liberando…";
+  if (await acaoAcessos({ acao: "plan_usuario_salvar", email, nome, admin: $("admNovoAdmin").checked }, `${nome.split(" ")[0]} liberado. Senha inicial: 123456`)) { $("admNome").value = ""; $("admEmail").value = ""; $("admNovoAdmin").checked = false; }
+  b.disabled = false; b.textContent = "Liberar acesso";
+});
 $("planCanteiroPainel").addEventListener("change", async e => {
   const c = e.target.value; if (!plan || !c || norm(c) === norm(plan.canteiro)) return;
   if ((planArq || planFrota) && !confirm(`Trocar para ${c}? Os arquivos escolhidos para ${plan.canteiro} saem da tela.`)) { e.target.value = plan.canteiro; return; }
@@ -1512,7 +1577,7 @@ $("planSenhaBtn").addEventListener("click", async () => {
   finally { b.disabled = false; b.textContent = "Salvar senha"; }
 });
 function limparArquivosPlan() { planArq = null; planFrota = null; planFrotaAuto = false; $("planPrevia").innerHTML = ""; $("planArqInfo").innerHTML = ""; $("planArquivo").value = ""; $("planArqFrota").value = ""; $("planGravar").hidden = true; }
-$("planSair").addEventListener("click", () => { plan = null; planTrocando = false; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } limparArquivosPlan(); renderPlan(); });
+$("planSair").addEventListener("click", () => { plan = null; planTrocando = false; admCarregado = false; admUsuarios = []; try { sessionStorage.removeItem(K_PLAN); } catch (e) { } limparArquivosPlan(); renderPlan(); });
 function listaPlan(titulo, itens, fmt, aberta) {
   if (!itens || !itens.length) return "";
   return `<details class="plan-lista"${aberta ? " open" : ""}><summary>${esc(titulo)} (${itens.length})</summary><ul>${itens.map(x => `<li>${fmt(x)}</li>`).join("")}</ul></details>`;
