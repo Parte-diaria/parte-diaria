@@ -212,6 +212,7 @@ body.sem-login #bar{display:none!important}
 .fr-sub{margin:4px 0 0;padding:0;list-style:none}
 .fr-sub li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
 .fr-sub li.cab{font-weight:700;color:var(--ink);border-bottom:0;padding-top:8px}
+.g-ver{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:600}.g-ver select{flex:1;font-size:1rem;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff)}
 .fr-total{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--bg)}
 .fr-total h4{margin:0 0 4px;font-size:.9rem}
 .cant-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
@@ -409,7 +410,7 @@ optgroup{font-weight:700}
     <div id="gPainel">
       <div class="g-acoes"><button type="button" class="btn primary" id="gAtualizar">Atualizar painel</button><button type="button" class="btn ghost" id="gCsvPainel" disabled>Exportar CSV</button><button type="button" class="btn ghost" id="gCsvFrentes" disabled>CSV por frente</button></div>
       <p class="empty" id="gPainelInfo">Toque em "Atualizar painel" para ver todos os canteiros (leva alguns segundos).</p>
-      <div class="ind-grid" id="gInd"></div><div id="gFrentes"></div>
+      <label class="g-ver" id="gVerBox" hidden><span>Ver</span><select id="gVer"><option value="">Geral — todos os canteiros</option></select></label><div class="ind-grid" id="gInd"></div><div id="gFrentes"></div>
       <div id="gCants"></div>
     </div>
     <div id="gHist" hidden>
@@ -1801,23 +1802,28 @@ function somaFrentes(cs) {
   return Object.keys(r.cats).length ? r : null;
 }
 function renderPainel() {
-  const cs = (gPainel && gPainel.canteiros) || [];
+  const todos = (gPainel && gPainel.canteiros) || [], sel = $("gVer"), atual = sel.value;
+  sel.innerHTML = `<option value="">Geral — todos os canteiros (${todos.length})</option>` + todos.map(c => c.canteiro).sort((a, b) => a.localeCompare(b))
+    .map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  sel.value = todos.some(c => c.canteiro === atual) ? atual : "";
+  $("gVerBox").hidden = !todos.length;
+  const um = sel.value, cs = um ? todos.filter(c => c.canteiro === um) : todos;
   const soma = k => cs.reduce((a, c) => a + (Number(c[k]) || 0), 0), ok = cs.filter(c => c.dias != null && c.dias <= 7).length;
   $("gInd").innerHTML = cs.length ? [["Colaboradores", soma("pessoas")], ["Encarregados", soma("encarregados")], ["Equipes", soma("equipes")], ["Veículos", soma("veiculos")], ["Equipamentos", soma("equipamentos")],
     ["Composição em dia (até 7 dias)", `${ok} de ${cs.length}`], ["Desatualizados ou sem envio", cs.length - ok], ["Partes recebidas (7 dias)", soma("partes7")], ["Alterações (30 dias)", soma("alteracoes30")]]
     .map(([t, v]) => `<div><b>${esc(v)}</b>${esc(t)}</div>`).join("") : "";
   const tf = somaFrentes(cs);
-  $("gFrentes").innerHTML = tf ? `<div class="fr-total"><h4>Efetivo por frente — todos os canteiros</h4>${htmlFrentes(tf)}</div>` : "";
+  $("gFrentes").innerHTML = tf ? `<div class="fr-total"><h4>Efetivo por frente — ${um ? esc(um) : "todos os canteiros"}</h4>${htmlFrentes(tf, !!um)}</div>` : (um ? `<div class="fr-total p-meta">Sem efetivo cadastrado para ${esc(um)}.</div>` : "");
   const ordem = cs.slice().sort((a, b) => (b.dias == null ? 9999 : b.dias) - (a.dias == null ? 9999 : a.dias) || a.canteiro.localeCompare(b.canteiro));
   $("gCants").innerHTML = ordem.map(c => { const st = situacaoCant(c); return `<div class="cant-card">
     <div class="topo"><div><div class="p-name">${esc(c.canteiro)}</div><span class="chip ${st.cls}">${esc(st.txt)}</span></div>
       <div class="hist-actions"><button type="button" class="btn ghost" data-ghist="${esc(c.canteiro)}">Histórico</button><button type="button" class="btn ghost" data-gcomp="${esc(c.canteiro)}">Comparar</button></div></div>
     <div class="nums"><div><b>${c.pessoas}</b>colab.</div><div><b>${c.equipes}</b>equipes</div><div><b>${c.encarregados}</b>encarreg.</div><div><b>${c.veiculos}</b>veículos</div><div><b>${c.equipamentos}</b>equip.</div></div>
-    ${c.pessoas ? htmlFrentes(c.categorias) : ""}
+    ${c.pessoas && !um ? htmlFrentes(c.categorias) : ""}
     <div class="p-meta">${c.ultima ? `Última composição: ${esc(dataHora(c.ultima))}${c.ultimaPor ? " por " + esc(c.ultimaPor) : ""} · ${c.envios} envio${c.envios > 1 ? "s" : ""}` : "Nenhuma composição enviada pelo app ainda"}</div>
     <div class="p-meta">Partes recebidas nos últimos 7 dias: ${c.partes7} · Alterações nos últimos 30 dias: ${c.alteracoes30}</div>
   </div>`; }).join("");
-  $("gCsvPainel").disabled = !cs.length; $("gCsvFrentes").disabled = !somaFrentes(cs);
+  $("gCsvPainel").disabled = !todos.length; $("gCsvFrentes").disabled = !somaFrentes(todos);
 }
 $("gAtualizar").addEventListener("click", async () => {
   const b = $("gAtualizar"); b.disabled = true; b.textContent = "Carregando…"; $("gPainelInfo").textContent = "Lendo a composição de todos os canteiros na planilha…";
@@ -1828,6 +1834,7 @@ $("gAtualizar").addEventListener("click", async () => {
   } catch (e) { $("gPainelInfo").textContent = "Não foi possível carregar o painel: " + msgPlan(e); }
   finally { b.disabled = false; b.textContent = "Atualizar painel"; }
 });
+$("gVer").addEventListener("change", () => { renderPainel(); $("gVerBox").scrollIntoView({ block: "start", behavior: "smooth" }); });
 $("gCsvPainel").addEventListener("click", () => {
   const cs = (gPainel && gPainel.canteiros) || [];
   baixarCsv(`painel-canteiros-${hoje()}.csv`, ["Canteiro", "Situação", "Colaboradores", "Equipes", "Encarregados", "Veículos", "Equipamentos", "Última composição", "Enviada por", "Dias desde a última", "Envios", "Partes (7 dias)", "Alterações (30 dias)"].concat(FRENTES.map(([f]) => f)),
