@@ -158,6 +158,19 @@ body.sem-login #bar{display:none!important}
 .plan-erro{background:color-mix(in srgb,var(--danger) 14%,var(--surface));color:var(--danger);border-radius:10px;padding:8px 12px;margin:8px 0}
 .plan-ok{color:var(--primary);font-weight:600}
 .plan-sub{font-size:1rem;margin:16px 0 4px;color:var(--ink)}
+/* produção por torre */
+.prod-item{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.prod-item .v-top{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted);font-weight:600}
+.torres-sel{display:flex;flex-wrap:wrap;gap:5px;min-height:1.2em}
+.torres-sel button{border:0;background:var(--primary);color:var(--primary-ink);font:inherit;font-size:.82rem;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer}
+.torres-grade{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--surface)}
+.torres-grade h4{margin:6px 2px 4px;font-size:.78rem;color:var(--muted);font-weight:700}
+.torres-grade .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px}
+.torres-grade .tg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.84rem;padding:7px 2px;border-radius:8px;cursor:pointer}
+.torres-grade .tg button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink);font-weight:700}
+.falta-campo{outline:3px solid var(--danger)!important;outline-offset:2px;border-radius:12px}
+.person.sem-status{border-color:var(--danger)}
+.status button[data-s="Não faz parte da equipe"]{font-size:.8rem}
 
 select{font:inherit;font-size:16px}
 optgroup{font-weight:700}
@@ -266,9 +279,13 @@ optgroup{font-weight:700}
     <button type="button" class="add" id="addVeiculo">Adicionar veículo ou equipamento</button>
   </section>
 
-  <section class="block">
+  <section class="block" id="blocoProducao">
     <h2>Produção do dia</h2>
-    <label class="f">O que foi executado, com local e quantidade<textarea id="producao" placeholder="Ex.: Ancoragem em rocha na torre 45/2, 12 furos"></textarea></label>
+    <p class="empty" style="margin-top:0">Para cada atividade feita hoje: escolha a atividade, o circuito e as torres executadas.</p>
+    <div id="prodItens"></div>
+    <button type="button" class="add" id="addProd">Adicionar atividade executada</button>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="semProducao"><span>Sem produção hoje (explique na observação)</span></label>
+    <label class="f" style="margin-top:12px">Observação (obrigatória)<textarea id="producao" placeholder="Escreva o que for necessário: quantidades, ocorrências, motivo de não ter produção…"></textarea></label>
   </section>
 </div>
 
@@ -673,7 +690,13 @@ const SUGESTAO = {
   "ARRAIA": "LANÇAMENTO - Condutor", "TRANSPORTE PRAÇA DE LANÇAMENTO": "PÁTIO"
 };
 const SEGS = { climaManha: ["Sol", "Nublado", "Chuva"], climaTarde: ["Sol", "Nublado", "Chuva"], acesso: ["Bom", "Regular", "Mal"] };
-const STATUS = ["Presente", "Falta", "Atestado", "Folga"];
+const STATUS = ["Presente", "Falta", "Atestado", "Folga", "Não faz parte da equipe"];
+const NFP = "Não faz parte da equipe";
+const PROD_ATV = ["Patio", "Locação de Cavas", "Acessos", "Faixa de Serviços", "Área de Torre", "Armação Aço", "Concretagem Mastro Central/Viga L", "Escavação Torres Estaiadas - Mastro Central (S/PM)", "Escavação Torres Estaiadas - Estais (S/PM)", "Escavação Torres Autoportantes (S/PM)", "Escavação Torres Estaiadas - Mastro Central (Tubulão)", "Escavação Torres Estaiadas - Estais (Tubulão)", "Escavação Torres Autoportantes (Tubulão)", "Ancoragem em Rocha Mastro Central", "Ancoragem em Rocha Estais / Pés", "Instalação Estaca Helicoidal Mastro Central", "Instalação Estaca Helicoidal Estais / Pés", "Instalação Estaca Metálica/Premoldada", "Preparação Concreto Mastro Central (Tubulão)", "Preparação Concreto Estais (Tubulão)", "Preparação Concreto e Nivelamento Autoportantes (Tubulão)", "Preparação Concreto Mastro Central (S/PM/BL)", "Preparação Concreto Estais (S/PM/BL)", "Preparação Concreto e Nivelamento Autoportantes (S/PM/BL)", "Instalação Premoldado Mastro Central", "Instalação Viga L Estais", "Concretagem Torres Estaiadas - Mastro Central (Tubulão)", "Concretagem Torres Estaiadas - Estais (Tubulão)", "Concretagem Torres Autoportantes (Tubulão)", "Concretagem Torres Estaiadas - Mastro Central (S/PM/BL)", "Concretagem Torres Estaiadas - Estais (S/PM/BL)", "Concretagem Torres Autoportantes (S/PM/BL)", "Reaterro Mastro Central", "Reaterro de Estais", "Reaterro Autoportante", "Reforço de Fundação", "Ensaios de Fundações Estais (Helicoidal)", "Ensaios de Fundações Estais (Rocha)", "Instalação de Fio Contrapeso"];
+const PROD_SEM_TORRE = ["Patio"]; // atividades que não pedem torre
+/* torres de cada canteiro (planilhas de acompanhamento de 13/12/2026), por trecho e circuito */
+const TORRES = {"NINHEIRA":[{"tr":"A","lt":"LT 500 kV Jussiape – São João do Paraíso","C1":["171/1","171/2","172/1","172/2","173/1","173/2","174/1","175/1","175/2","176/1","176/2","177/1","177/2","178/1","178/2","179/1","179/2","180/1","180/2","181/1","181/2","182/1","182/2","183/1","183/2","184/1","184/2","185/1","185/2","186/1","186/2","187/1","187/2","188/1","189/1","189/2","190/1","190/2","191/1","191/2","192/1","192/2","193/1","193/2","194/1","194/2","195/1","195/2","196/1","196/2","197/1","197/2","198/1","198/2","199/1","200/1","200/2","201/1","201/2","201/3","202/1","202/2","203/1","203/2","204/1","204/2","205/1","205/2","206/1","207/1","207/2","207/3","208/1","208/2","209/1","209/2","210/1","210/2","211/1","211/2","212/1","212/2","213/1","213/2","214/1","214/2","215/1","215/2","216/1","216/2","217/1","217/2","218/1","218/2","219/1","219/2","219/3","220/1","220/2"],"C2":["171/1","171/2","172/1","172/2","173/1","173/2","174/1","174/2","175/1","175/2","176/1","176/2","177/1","177/2","178/1","178/2","179/1","179/2","180/1","180/2","181/1","181/2","182/1","182/2","183/1","183/2","184/1","184/2","185/1","185/2","186/1","186/2","187/1","187/2","188/1","188/2","189/1","189/2","190/1","190/2","191/1","191/2","192/1","192/2","193/1","193/2","194/1","194/2","195/1","195/2","196/1","196/2","197/1","198/1","198/2","199/1","199/2","200/1","200/2","201/1","201/2","202/1","202/2","203/1","203/2","204/1","204/2","205/1","205/2","206/1","207/1","207/2","208/1","208/2","208/3","209/1","209/2","210/1","210/2","211/1","211/2","212/1","212/2","213/1","213/2","214/1","214/2","215/1","215/2","216/1","216/2","217/1","217/2","218/1","218/2","219/1","219/2","220/1","220/2","220/3"]},{"tr":"B","lt":"LT 500 kV São João do Paraíso – Capelinha","C1":["0/1","0/2","1/1","1/2","2/1","2/2","3/1","3/2","4/1","4/2","5/1","5/2","6/1","7/1","7/2","8/1","8/2","9/1","9/2","10/1","10/2","10/3","11/1","11/2","12/1","12/2","13/1","13/2","14/1","14/2","15/1","15/2","16/1","17/1","17/2","18/1","18/2","19/1","19/2","20/1","20/2","21/1","21/2"]}],"CORONEL MURTA":[{"tr":"B","lt":"LT 500 kV São João do Paraíso – Capelinha","C1":["98/1","98/2","99/1","99/2","100/1","101/1","101/2","101/3","102/1","102/2","102/3","103/1","103/2","104/1","104/2","105/1","106/1","106/2","107/1","107/2","108/1","108/2","109/1","109/2","109/3","110/1","111/1","111/2","112/1","112/2","113/1","113/2","114/1","114/2","115/1","115/2","116/1","117/1","117/2","118/1","118/2","119/1","119/2","120/1","120/2","121/1","122/1","122/2","123/1","123/2","124/1","124/2","125/1","125/2","126/1","126/2","127/1","127/2","128/1","128/2","129/1","129/2","130/1","130/2","131/1","132/1","132/2","133/1","133/2","134/1","134/2","135/1","135/2","136/1","136/2","137/1","137/2","138/1","138/2","139/1","139/2","140/1","141/1","141/2","141/3","142/1","142/2","143/1","143/2","144/1","145/1","145/2","145/3","146/1","146/2","147/1","148/1","148/2","149/1","149/2","150/1","150/2","151/1","151/2","152/1","152/2","153/1","153/2","153/3","154/1","155/1","155/2","156/1","156/2","157/1","158/1","158/2","159/1","159/2","160/1","160/2","161/1","161/2","161/3","162/1","163/1","163/2","164/1","164/2","165/1","165/2","166/1"]}],"JUSSIAPE":[{"tr":"A","lt":"LT 500 kV Jussiape – São João do Paraíso","C1":["0/1","0/2","0/3","3/1","4/1","4/2","5/1","5/2","5/3","6/1","7/1","7/2","8/1","8/2","9/1","9/2","10/1","10/2","11/1","11/2","12/1","12/2","13/1","13/2","14/1","14/2","15/1","16/1","16/2","17/1","17/2","17/3","18/1","19/1","19/2","19/3","20/1","21/1","21/2","21/3","22/1","23/1","23/2","24/1","24/2","25/1","25/2","26/1","26/2","27/1","27/2","28/1","28/2","29/1","29/2","30/1","30/2","31/1","32/1","32/2","33/1","33/2","34/1","34/2","35/1","35/2","36/1","36/2","37/1","38/1","38/2","39/1","39/2","40/1","40/2","40/3","41/1","41/2","42/1","42/2","43/1","44/1"],"C2":["0/1","0/2","1/1","3/1","4/1","4/2","5/1","5/2","6/1","6/2","7/1","7/2","8/1","8/2","9/1","10/1","10/2","10/3","11/1","12/1","12/2","13/1","13/2","14/1","14/2","15/1","15/2","16/1","16/2","17/1","17/2","17/3","18/1","19/1","19/2","20/1","20/2","20/3","21/1","21/2","22/1","22/2","23/1","23/2","24/1","25/1","25/2","26/1","26/2","27/1","27/2","28/1","28/2","29/1","29/2","30/1","30/2","31/1","31/2","32/1","32/2","33/1","33/2","34/1","34/2","35/1","35/2","36/1","36/2","37/1","37/2","38/1","38/2","39/1","39/2","40/1","40/2","41/1","41/2","42/1","42/2","43/1","44/1"]}],"JENIPAPO":[{"tr":"B","lt":"LT 500 kV São João do Paraíso – Capelinha","C1":["155/1","155/2","156/1","156/2","157/1","158/1","158/2","159/1","159/2","160/1","160/2","161/1","161/2","161/3","162/1","163/1","163/2","164/1","164/2","165/1","165/2","166/1","166/2","167/1","167/2","168/1","169/1","169/2","170/1","170/2","171/1","171/2","172/1","172/2","173/1","173/2","174/1","174/2","174/3","175/1","175/2","176/1","177/1","177/2","178/1","178/2","178/3","179/1","179/2","180/1","180/2","181/1","181/2","182/1","182/2","183/1","183/2","184/1","184/2","185/1","185/2","186/1","186/2","187/1","187/2","188/1","188/2","188/3","189/1","189/2","190/1","191/1","191/2","191/3","192/1","193/1","193/2","194/1","194/2","195/1","195/2","196/1","196/2","197/1","197/2","198/1","198/2","198/3","199/1","200/1","200/2","201/1","202/1","202/2","203/1","203/2","204/1","204/2","205/1","205/2","206/1","206/2","207/1","207/2","208/1","208/2","209/1","209/2","210/1","210/2"]}],"SÃO JOSÉ DO JACURI":[{"tr":"C","lt":"LT 500 kV Capelinha – Itabira","C1":["22/2","22/3","23/1","23/2","24/1","25/1","25/2","26/1","26/2","27/1","28/1","28/2","29/1","29/2","30/1","30/2","31/1","31/2","32/1","32/2","33/1","34/1","34/2","35/1","35/2","36/1","36/2","37/1","37/2","38/1","38/2","39/1","39/2","40/1","41/1","41/2","42/1","43/1","43/2","44/1","44/2","45/1","45/2","46/1","47/1","47/2","48/1","48/2","49/1","49/2","49/3","50/1","51/1","51/2","52/1","53/1","53/2","54/1","54/2","55/1","56/1","56/2","57/1","58/1","58/2","59/1","59/2","60/1","60/2","61/1","62/1","62/2","63/1","64/1","64/2","64/3","65/1","66/1","66/2","67/1","68/1","68/2","69/1","70/1","71/1","71/2","72/1","72/2","72/3","73/1","74/1","74/2","75/1","76/1","77/1","77/2","78/1","79/1","79/2","79/3","80/1","80/2","81/1","82/1","82/2","82/3","83/1","83/2","83/3","84/1","84/2","85/1","85/2","86/1","87/1","87/2","88/1","88/2","88/3","89/1","89/2","90/1","90/2","91/1","91/2","92/1","92/2","93/1","94/1","94/2","95/1","96/1"]}],"BRUMADO":[{"tr":"A","lt":"LT 500 kV Jussiape – São João do Paraíso","C1":["43/1","44/1","44/2","45/1","45/2","46/1","46/2","47/1","47/2","48/1","48/2","49/1","49/2","50/1","50/2","51/1","51/2","52/1","53/1","53/2","54/1","54/2","55/1","55/2","56/1","57/1","57/2","58/1","58/2","59/1","59/2","60/1","60/2","61/1","61/2","62/1","62/2","63/1","63/2","63/3","64/1","64/2","65/1","65/2","66/1","66/2","67/1","67/2","68/1","68/2","69/1","70/1","70/2","71/1","71/2","72/1","72/2","73/1","73/2","74/1","74/2","75/1","76/1","76/2","77/1","77/2","78/1","78/2","79/1","79/2","80/1","80/2","81/1","81/2","82/1","82/2","83/1","83/2","84/1","84/2","85/1","85/2","86/1","86/2","87/1","87/2","88/1","88/2","89/1","89/2","90/1","90/2","91/1","91/2","92/1","92/2","93/1","93/2","94/1","94/2","95/1","95/2","96/1","96/2","97/1","97/2","98/1","98/2","99/1","100/1","100/2","101/1","101/2","102/1","102/2","103/1","103/2","104/1","105/1","105/2","105/3","106/1","107/1","107/2","108/1","108/2","109/1"],"C2":["43/1","44/1","44/2","45/1","45/2","46/1","46/2","47/1","47/2","48/1","48/2","49/1","49/2","50/1","50/2","51/1","51/2","52/1","52/2","53/1","53/2","54/1","54/2","55/1","56/1","56/2","57/1","57/2","58/1","58/2","59/1","59/2","60/1","60/2","61/1","61/2","62/1","62/2","63/1","63/2","63/3","64/1","65/1","65/2","66/1","66/2","67/1","67/2","68/1","69/1","69/2","69/3","70/1","71/1","71/2","72/1","72/2","73/1","73/2","74/1","74/2","75/1","75/2","76/1","76/2","77/1","77/2","78/1","78/2","79/1","79/2","80/1","81/1","81/2","82/1","82/2","83/1","83/2","83/3","84/1","85/1","86/1","86/2","87/1","87/2","88/1","88/2","89/1","89/2","90/1","90/2","91/1","91/2","92/1","92/2","93/1","93/2","94/1","94/2","95/1","95/2","96/1","97/1","97/2","97/3","98/1","98/2","99/1","100/1","100/2","100/3","101/1","101/2","102/1","102/2","103/1","104/1","104/2","105/1","105/2","106/1","106/2","107/1","107/2","108/1","108/2","109/1"]}],"SANTA MARIA DE ITABIRA":[{"tr":"C","lt":"LT 500 kV Capelinha – Itabira","C1":["170/2","170/3","171/1","172/1","172/2","173/1","173/2","174/1","175/1","176/1","176/2","177/1","177/2","178/1","178/2","179/1","180/1","180/2","181/1","182/1","182/2","183/1","183/2","184/1","185/1","186/1","186/2","187/1","187/2","188/1","189/1","189/2","190/1","190/2","191/1","191/2","192/1","193/1","194/1","195/1","195/2","195/3","196/1","196/2","196/3","197/1","197/2","198/1","198/2","199/1","199/2","200/1","201/1","201/2","202/1","203/1","203/2","203/3","204/1","204/2","204/3","205/1","206/1","206/2","207/1","207/2","208/1","209/1","209/2","210/1","210/2","210/3","211/1","211/2","212/1","212/2","213/1","213/2","214/1","214/2","215/1","215/2","216/1","217/1","217/2","218/1","219/1","219/2","220/1","220/2","221/1","221/2","222/1","222/2","223/1","223/2","224/1","225/1","225/2","226/1","226/2","227/1","227/2","228/1","228/2","229/1","229/2","230/1","230/2","230/3","231/1","231/2","231/3","232/1","232/2"]}],"CAPELINHA":[{"tr":"B","lt":"LT 500 kV São João do Paraíso – Capelinha","C1":["211/1","211/2","212/1","212/2","213/1","213/2","214/1","215/1","215/2","216/1","216/2","217/1","217/2","218/1","218/2","218/3","219/1","220/1","220/2","221/1","221/2","222/1","222/2","223/1","223/2","223/3","224/1","224/2","225/1","225/2","226/1","226/2","227/1","228/1","228/2","229/1","229/2","230/1","230/2","231/1","231/2","232/1","233/1","233/2","233/3","234/1","234/2","235/1","235/2","236/1","237/1","237/2","237/3","238/1","239/1","239/2","239/3","240/1","240/2","241/1","241/2","242/1","242/2","243/1","243/2","244/1","244/2","245/1","245/2","245/3","246/1","247/1","247/2","248/1","248/2","249/1","249/2","249/3","250/1","250/2","251/1","251/2","252/1","252/2","253/1","253/2","254/1","254/2","255/1","255/2","256/1","256/2","257/1","258/1","258/2","259/1","259/2","260/1","260/2","260/3","261/1"]},{"tr":"C","lt":"LT 500 kV Capelinha – Itabira","C1":["0/1","0/2","1/1","1/2","2/1","2/2","3/1","3/2","4/1","4/2","5/1","5/2","6/1","7/1","7/2","7/3","8/1","9/1","9/2","9/3","10/1","10/2","11/1","11/2","12/1","13/1","13/2","14/1","15/1","15/2","15/3","16/1","16/2","17/1","17/2","18/1","18/2","19/1","19/2","20/1","21/1","21/2","22/1","22/2","22/3","23/1","23/2","24/1","25/1","25/2","26/1","26/2","27/1","28/1","28/2","29/1","29/2","30/1","30/2","31/1","31/2","32/1","32/2","33/1","34/1"]}],"JÂNIO QUADROS":[{"tr":"A","lt":"LT 500 kV Jussiape – São João do Paraíso","C1":["107/2","108/1","108/2","109/1","109/2","110/1","110/2","111/1","111/2","112/1","112/2","113/1","113/2","114/1","114/2","115/1","115/2","116/1","116/2","117/1","118/1","118/2","119/1","119/2","119/3","120/1","120/2","121/1","121/2","122/1","123/1","123/2","124/1","124/2","125/1","125/2","126/1","126/2","127/1","127/2","128/1","128/2","129/1","129/2","130/1","130/2","131/1","131/2","132/1","132/2","133/1","133/2","134/1","134/2","135/1","135/2","136/1","136/2","137/1","137/2","138/1","138/2","139/1","139/2","139/3","140/1","140/2","141/1","141/2","142/1","143/1","143/2","144/1","144/2","145/1","145/2","146/1","147/1","147/2","148/1","148/2","149/1","149/2","150/1","150/2","150/3","151/1","152/1","152/2","153/1","153/2","154/1","154/2","155/1","155/2","156/1","156/2","157/1","157/2","158/1","158/2","159/1","159/2","160/1","160/2","161/1","161/2","162/1","162/2","163/1","163/2","164/1","164/2","165/1","165/2","165/3","166/1","166/2","167/1","168/1","168/2","169/1","169/2","170/1","170/2","170/3","171/1","171/2","172/1","172/2","173/1","173/2","174/1","175/1","175/2"],"C2":["107/2","108/1","108/2","109/1","109/2","110/1","110/2","111/1","111/2","112/1","112/2","113/1","113/2","114/1","114/2","115/1","115/2","116/1","116/2","117/1","117/2","118/1","118/2","119/1","119/2","120/1","120/2","121/1","121/2","122/1","122/2","123/1","123/2","124/1","124/2","125/1","125/2","126/1","126/2","127/1","128/1","128/2","129/1","129/2","129/3","130/1","130/2","131/1","131/2","132/1","132/2","133/1","133/2","134/1","135/1","135/2","136/1","136/2","137/1","137/2","138/1","138/2","138/3","139/1","139/2","140/1","140/2","141/1","141/2","142/1","142/2","143/1","143/2","144/1","144/2","145/1","145/2","146/1","146/2","147/1","147/2","148/1","148/2","149/1","149/2","150/1","150/2","151/1","151/2","152/1","152/2","153/1","154/1","154/2","154/3","155/1","155/2","156/1","156/2","157/1","157/2","158/1","158/2","159/1","159/2","160/1","160/2","160/3","161/1","161/2","162/1","162/2","163/1","163/2","163/3","164/1","165/1","165/2","166/1","167/1","167/2","168/1","168/2","169/1","169/2","170/1","170/2","170/3","171/1","171/2","172/1","172/2","173/1"]}],"NOVA FÁTIMA":[{"tr":"B","lt":"LT 500 kV São João do Paraíso – Capelinha","C1":["10/3","11/1","11/2","12/1","12/2","13/1","13/2","14/1","14/2","15/1","15/2","16/1","17/1","17/2","18/1","18/2","19/1","19/2","20/1","20/2","21/1","21/2","22/1","22/2","23/1","23/2","24/1","24/2","25/1","25/2","26/1","26/2","27/1","27/2","28/1","28/2","29/1","29/2","30/1","30/2","31/1","31/2","32/1","32/2","33/1","33/2","34/1","34/2","35/1","35/2","36/1","36/2","37/1","37/2","38/1","38/2","39/1","39/2","40/1","40/2","41/1","41/2","42/1","42/2","43/1","43/2","43/3","44/1","45/1","45/2","46/1","46/2","46/3","47/1","48/1","48/2","49/1","49/2","50/1","50/2","51/1","51/2","52/1","52/2","53/1","54/1","54/2","55/1","55/2","56/1","56/2","57/1","57/2","58/1","58/2","58/3","59/1","59/2","60/1","60/2","60/3","61/1","61/2","62/1","62/2","63/1","63/2","64/1","65/1","65/2","65/3","66/1","66/2","67/1","68/1","68/2","69/1","69/2","70/1","70/2","71/1","71/2","72/1","72/2","73/1","73/2","74/1","74/2","74/3","75/1","76/1","76/2","76/3","77/1","77/2","78/1","78/2","79/1","80/1","80/2","80/3","80/4","81/1","81/2","82/1","82/2","83/1","83/2","84/1","84/2","85/1","85/2","86/1","86/2","86/3","87/1","88/1","88/2","88/3","89/1","90/1","90/2","91/1","91/2","92/1","92/2","92/3","93/1","93/2","94/1","95/1","95/2","96/1","96/2","96/3","97/1","98/1","98/2","99/1","99/2","100/1","101/1","101/2","101/3","102/1","102/2","102/3","103/1","103/2","104/1","104/2","105/1","106/1","106/2","107/1","107/2","108/1","108/2"]}],"GUANHÃES":[{"tr":"C","lt":"LT 500 kV Capelinha – Itabira","C1":["95/1","96/1","96/2","97/1","98/1","98/2","99/1","99/2","100/1","101/1","101/2","101/3","102/1","102/2","103/1","103/2","104/1","104/2","105/1","105/2","106/1","107/1","107/2","108/1","108/2","108/3","109/1","109/2","110/1","111/1","111/2","112/1","112/2","113/1","113/2","114/1","115/1","115/2","115/3","116/1","117/1","117/2","118/1","118/2","119/1","119/2","120/1","120/2","120/3","121/1","121/2","122/1","122/2","123/1","124/1","124/2","125/1","125/2","126/1","126/2","127/1","128/1","129/1","129/2","130/1","131/1","131/2","132/1","132/2","133/1","133/2","134/1","135/1","136/1","136/2","137/1","137/2","138/1","138/2","139/1","139/2","140/1","141/1","141/2","142/1","142/2","143/1","143/2","144/1","144/2","145/1","145/2","146/1","147/1","147/2","148/1","148/2","148/3","149/1","149/2","150/1","151/1","151/2","152/1","153/1","154/1","154/2","155/1","156/1","157/1","157/2","158/1","159/1","160/1","161/1","161/2","162/1","162/2","163/1","163/2","164/1","164/2","165/1","165/2","166/1","166/2","167/1","168/1","168/2","169/1","169/2","170/1","170/2","170/3","171/1","172/1","172/2","173/1","173/2","174/1","175/1","176/1","176/2","177/1","177/2","178/1","178/2","179/1","180/1","180/2","181/1","182/1","182/2","183/1"]}]};
+
 const K_AJ = "pd2.ajustesPendentes", K_CANTEIRO = "pd2.canteiro", K_CANTEIROS = "pd2.canteiros";
 const K_RASCUNHO = "pd2.rascunho", K_FILA = "pd2.fila", K_EFETIVO = "pd2.efetivo", K_ULTATV = "pd2.ultimaAtividade", K_USUARIO = "pd2.usuario", K_APARELHO = "pd2.aparelho";
 const LOCAL = !/^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
@@ -720,7 +743,7 @@ function equipeBase(encReg, excluirParte) {
 function calcularAjustes(s, parteId) {
   const base = equipeBase(s.responsavelReg, parteId); if (!base) return [];
   const enc = String(s.responsavelReg), baseRegs = new Set(base.map(p => String(p.r)));
-  const atual = s.equipe.filter(p => !p.soHoje && p.reg), atualRegs = new Set(atual.map(p => String(p.reg)));
+  const atual = s.equipe.filter(p => !p.soHoje && p.reg && p.status !== NFP), atualRegs = new Set(atual.map(p => String(p.reg)));
   const fora = new Set((s.foraHoje || []).map(String));
   const aj = [];
   base.forEach(p => { const r = String(p.r); if (r !== enc && !atualRegs.has(r) && !fora.has(r)) aj.push({ acao: "remover", r, n: p.n, f: p.f || "", de: enc }); });
@@ -871,7 +894,7 @@ function rodapePdf(rec, acao) {
 function blank(prev) {
   const enc = prev?.responsavelReg ? acharEnc(prev.responsavelReg) : null;
   const eqPrev = enc ? [enc, ...(enc.m || [])].map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "" }))
-    : (prev?.equipe || []).filter(p => !p.soHoje);
+    : (prev?.equipe || []).filter(p => !p.soHoje && p.status !== NFP);
   return {
     foraHoje: [],
     data: hoje(), controle: "",
@@ -879,9 +902,9 @@ function blank(prev) {
     equipeNome: prev?.equipeNome || "", canteiro: canteiro || prev?.canteiro || "", lt: prev?.lt || "",
     atividade: prev?.atividade || "", atividades: [], outraAtv: "",
     hChegPiq: "", hSaiPiq: "", hChegCant: "", climaManha: "", climaTarde: "", acesso: "", ddsSeg: "", ddsMA: "",
-    equipe: eqPrev.map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "Presente", obs: "" })),
+    equipe: eqPrev.map(p => ({ nome: p.nome, reg: p.reg, funcao: p.funcao, status: "", obs: "" })),
     veiculos: (prev?.veiculos || []).map(v => ({ descricao: v.descricao, placa: v.placa, chega: "", saida: "", obs: "", operador: v.operador || "", operadorReg: v.operadorReg || "" })),
-    producao: ""
+    producao: "", prod: [], semProducao: false
   };
 }
 let state = blank(), editingId = null;
@@ -894,7 +917,7 @@ function aplicarEncarregado(enc) {
   Object.assign(state, {
     responsavel: enc.n, responsavelReg: String(enc.r), obra: enc.o || "", equipeNome: enc.e || "",
     canteiro: canteiro || enc.c || cfg.canteiro || "", lt: cfg.lt || "",
-    equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "Presente", obs: "" })), foraHoje: [],
+    equipe: pessoas.map(p => ({ nome: p.n, reg: String(p.r), funcao: p.f || "", status: "", obs: "" })), foraHoje: [],
     veiculos: veiculosDe(pessoas)
   });
   const ult = ler(K_ULTATV, {})[enc.r];
@@ -914,11 +937,11 @@ function renderForm() {
   $("subtitulo").textContent = (state.lt || "Grande Sertão") + (canteiro ? " · " + canteiro : "");
   $("atividade").value = state.atividade || "";
   renderOpcoes();
-  document.querySelectorAll(".seg").forEach(el => {
+  document.querySelectorAll(".seg[data-field]").forEach(el => {
     const f = el.dataset.field;
     el.innerHTML = SEGS[f].map(o => `<button type="button" data-v="${o}" aria-pressed="${state[f] === o}">${o}</button>`).join("");
   });
-  renderEquipe(); renderVeiculos();
+  renderEquipe(); renderVeiculos(); renderProducao();
   $("editing").textContent = editingId ? `Editando a parte diária de ${fmtData(state.data)}` : "";
 }
 function renderOpcoes() {
@@ -928,18 +951,18 @@ function renderOpcoes() {
 }
 function renderEquipe() {
   if (document.querySelector("#veiculos select")) setTimeout(renderVeiculos, 0);
-  const pres = state.equipe.filter(p => p.status === "Presente").length;
-  $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` : "";
+  const pres = state.equipe.filter(p => p.status === "Presente").length, semMarca = state.equipe.filter(p => !p.status).length;
+  $("equipeCount").textContent = state.equipe.length ? `${pres} presentes de ${state.equipe.length}` + (semMarca ? ` · faltam marcar ${semMarca}` : "") : "";
   const base = state.responsavelReg ? equipeBase(state.responsavelReg, editingId) : null;
   const baseRegs = new Set((base || []).map(p => String(p.r)));
   $("equipe").innerHTML = state.equipe.length ? state.equipe.map((p, i) => `
-    <div class="person ${p.status !== "Presente" ? "out" : ""}">
+    <div class="person ${p.status && p.status !== "Presente" ? "out" : ""}${!p.status ? " sem-status" : ""}" data-pidx="${i}">
       <div class="p-head">
         <div><div class="p-name">${esc(p.nome)}${p.soHoje ? `<span class="tag hoje">só hoje</span>` : base && p.reg && !baseRegs.has(String(p.reg)) ? `<span class="tag novo">entra na equipe</span>` : ""}</div><div class="p-meta">${esc(p.reg)} · ${esc(p.funcao)}</div></div>
         <button type="button" class="icon-btn" data-remove-p="${i}" aria-label="Remover ${esc(p.nome)}">Remover</button>
       </div>
       <div class="status">${STATUS.map(s => `<button type="button" data-s="${s}" data-pi="${i}" aria-pressed="${p.status === s}">${s}</button>`).join("")}</div>
-      <div class="p-obs"><input type="text" data-obs="${i}" value="${esc(p.obs)}" placeholder="Observação (opcional)"></div>
+      <div class="p-obs"><input type="text" data-obs="${i}" value="${esc(p.obs)}" placeholder="${p.status && p.status !== "Presente" ? "Observação (obrigatória)" : "Observação (opcional)"}"></div>
     </div>`).join("") : `<p class="empty">Escolha o encarregado: a equipe dele entra aqui.</p>`;
 }
 function renderVeiculos() {
@@ -983,7 +1006,7 @@ $("opcoes").addEventListener("change", e => {
   state.atividades = e.target.checked ? [...new Set([...state.atividades, a])] : state.atividades.filter(x => x !== a);
   salvarRascunho();
 });
-document.querySelectorAll(".seg").forEach(el => el.addEventListener("click", e => {
+document.querySelectorAll(".seg[data-field]").forEach(el => el.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const f = el.dataset.field;
   state[f] = state[f] === b.dataset.v ? "" : b.dataset.v;
   el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === state[f]));
@@ -991,7 +1014,11 @@ document.querySelectorAll(".seg").forEach(el => el.addEventListener("click", e =
 }));
 $("equipe").addEventListener("click", e => {
   const s = e.target.closest("[data-s]");
-  if (s) { state.equipe[+s.dataset.pi].status = s.dataset.s; renderEquipe(); salvarRascunho(); return; }
+  if (s) {
+    const p = state.equipe[+s.dataset.pi];
+    if (s.dataset.s === NFP && p.reg && !p.soHoje && state.responsavelReg && p.status !== NFP) toast(`${p.nome.split(" ")[0]} sai da composição desta equipe quando a parte for salva`);
+    p.status = s.dataset.s; renderEquipe(); salvarRascunho(); return;
+  }
   const r = e.target.closest("[data-remove-p]");
   if (r) {
     const i = +r.dataset.removeP, p = state.equipe[i];
@@ -1023,7 +1050,7 @@ $("confirmPessoa").addEventListener("click", () => {
   const reg = $("novoReg").value.trim();
   if (reg && state.equipe.some(p => String(p.reg) === reg)) { toast("Essa pessoa já está na equipe"); return; }
   const soHoje = $("soHojeChk").checked || !reg;
-  state.equipe.push({ nome, reg, funcao: $("novaFuncao").value.trim().toUpperCase(), status: "Presente", obs: "", soHoje });
+  state.equipe.push({ nome, reg, funcao: $("novaFuncao").value.trim().toUpperCase(), status: "", obs: "", soHoje });
   state.foraHoje = (state.foraHoje || []).filter(r => r !== reg);
   if (!reg && !$("soHojeChk").checked) toast("Sem matrícula: entra só nesta parte");
   ["buscaPessoa", "novoReg", "novaFuncao"].forEach(id => $(id).value = ""); $("soHojeChk").checked = false;
@@ -1054,6 +1081,88 @@ $("veiculos").addEventListener("input", aoMudarVeiculo);
 $("veiculos").addEventListener("change", aoMudarVeiculo);
 $("veiculos").addEventListener("click", e => { const r = e.target.closest("[data-remove-v]"); if (r) { state.veiculos.splice(+r.dataset.removeV, 1); renderVeiculos(); salvarRascunho(); } });
 
+/* ---------- produção: atividade + circuito + torres ---------- */
+const chaveCant = c => norm(c).replace(/[^A-Z ]/g, " ").split(" ").filter(w => w && !["DE", "DO", "DA", "DOS", "DAS", "CANTEIRO"].includes(w)).map(w => w.replace(/S$/, "").replace(/^JANIPAPO$/, "JENIPAPO")).join("");
+function trechosDoCanteiro(c) {
+  const k = chaveCant(c || canteiro || state.canteiro); if (!k) return [];
+  const nome = Object.keys(TORRES).find(n => chaveCant(n) === k) || Object.keys(TORRES).find(n => k.includes(chaveCant(n)) || chaveCant(n).includes(k));
+  return nome ? TORRES[nome] : [];
+}
+const circuitos = () => { const t = trechosDoCanteiro(); return t.some(x => x.C2) ? ["C1", "C2"] : ["C1"]; };
+function trechoDaTorre(torre, circ) { const t = trechosDoCanteiro().find(x => (x[circ] || []).includes(torre)); return t ? t.tr : ""; }
+let prodFiltro = {};
+function gradeTorres(i) {
+  const it = state.prod[i], trs = trechosDoCanteiro(), filtro = (prodFiltro[i] || "").trim();
+  if (!it.circ) return `<p class="empty">Escolha o circuito para ver as torres.</p>`;
+  if (!trs.length) return `<p class="empty">Lista de torres deste canteiro não encontrada: digite a torre e toque em Adicionar.</p>`;
+  const grupos = trs.map(t => ({ t, lista: (t[it.circ] || []).filter(x => !filtro || x.startsWith(filtro) || x.split("/")[0] === filtro) })).filter(g => g.lista.length);
+  return grupos.length ? grupos.map(g => `${trs.length > 1 ? `<h4>Trecho ${esc(g.t.tr)} · ${esc(g.t.lt)}</h4>` : ""}<div class="tg">${g.lista.map(x => `<button type="button" data-pt="${i}" data-torre="${esc(x)}" aria-pressed="${it.torres.includes(x)}">${esc(x)}</button>`).join("")}</div>`).join("")
+    : `<p class="empty">Nenhuma torre com "${esc(filtro)}" no ${esc(it.circ)}.</p>`;
+}
+function renderProducao() {
+  if (!state.prod) state.prod = [];
+  const circs = circuitos(), trs = trechosDoCanteiro();
+  $("semProducao").checked = !!state.semProducao;
+  $("addProd").hidden = !!state.semProducao;
+  if (state.semProducao) { $("prodItens").innerHTML = ""; return; }
+  $("prodItens").innerHTML = state.prod.length ? state.prod.map((it, i) => {
+    if (!circs.includes(it.circ)) it.circ = circs.length === 1 ? "C1" : it.circ || "";
+    const semTorre = PROD_SEM_TORRE.includes(it.atv), grade = gradeTorres(i);
+    return `<div class="prod-item" data-prod="${i}">
+      <div class="v-top">Atividade ${i + 1}<button type="button" class="icon-btn" data-remove-prod="${i}">Remover</button></div>
+      <label class="f">Atividade executada<select data-pf="atv"><option value="">Escolha a atividade</option>${PROD_ATV.map(a => `<option${a === it.atv ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+      <div><div class="lbl" style="font-size:.85rem;color:var(--muted);font-weight:500;margin-bottom:5px">Circuito</div>
+        <div class="seg">${circs.map(c => `<button type="button" data-pc="${i}" data-v="${c}" aria-pressed="${it.circ === c}">${c}</button>`).join("")}</div></div>
+      <div><div style="font-size:.85rem;color:var(--muted);font-weight:500;margin-bottom:5px">Torres executadas${semTorre ? " (opcional nesta atividade)" : ""}: <b style="color:var(--ink)">${it.torres.length}</b></div>
+        <div class="torres-sel">${it.torres.map(x => `<button type="button" data-tira="${i}" data-torre="${esc(x)}" aria-label="Tirar torre ${esc(x)}">${esc(x)} ✕</button>`).join("")}</div></div>
+      ${it.circ ? `<div style="display:flex;gap:6px"><input type="text" data-pfiltro="${i}" value="${esc(prodFiltro[i] || "")}" placeholder="Buscar torre (ex.: 45 ou 45/2)" inputmode="decimal" autocomplete="off">${trs.length ? "" : `<button type="button" class="btn ghost" data-ptadd="${i}">Adicionar</button>`}</div>` : ""}
+      <div class="torres-grade">${grade}</div>
+    </div>`;
+  }).join("") : `<p class="empty">Nenhuma atividade lançada. Toque em "Adicionar atividade executada".</p>`;
+}
+$("addProd").addEventListener("click", () => {
+  const circs = circuitos();
+  state.prod.push({ atv: "", circ: circs.length === 1 ? "C1" : "", torres: [] });
+  renderProducao(); salvarRascunho();
+  const ult = $("prodItens").lastElementChild; if (ult) { ult.scrollIntoView({ block: "center", behavior: "smooth" }); ult.querySelector("select").focus(); }
+});
+$("semProducao").addEventListener("change", e => {
+  if (e.target.checked && state.prod.some(it => it.atv || it.torres.length) && !confirm("Marcar sem produção apaga as atividades lançadas acima. Continuar?")) { e.target.checked = false; return; }
+  state.semProducao = e.target.checked; if (state.semProducao) state.prod = [];
+  renderProducao(); salvarRascunho();
+});
+$("prodItens").addEventListener("change", e => {
+  const box = e.target.closest("[data-prod]"); if (!box || e.target.dataset.pf !== "atv") return;
+  state.prod[+box.dataset.prod].atv = e.target.value; renderProducao(); salvarRascunho();
+});
+$("prodItens").addEventListener("input", e => {
+  const i = e.target.dataset.pfiltro; if (i === undefined) return;
+  prodFiltro[i] = e.target.value;
+  const g = e.target.closest("[data-prod]").querySelector(".torres-grade"); if (g) g.innerHTML = gradeTorres(+i);
+});
+$("prodItens").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.removeProd !== undefined) { const i = +b.dataset.removeProd; if (state.prod[i].torres.length && !confirm("Remover esta atividade e as torres marcadas?")) return; state.prod.splice(i, 1); prodFiltro = {}; }
+  else if (b.dataset.pc !== undefined) { const it = state.prod[+b.dataset.pc]; if (it.circ !== b.dataset.v) { if (it.torres.length && !confirm("Trocar o circuito desmarca as torres escolhidas. Continuar?")) return; it.circ = b.dataset.v; it.torres = []; } }
+  else if (b.dataset.pt !== undefined) { const it = state.prod[+b.dataset.pt], t = b.dataset.torre; it.torres = it.torres.includes(t) ? it.torres.filter(x => x !== t) : [...it.torres, t]; }
+  else if (b.dataset.tira !== undefined) { const it = state.prod[+b.dataset.tira]; it.torres = it.torres.filter(x => x !== b.dataset.torre); }
+  else if (b.dataset.ptadd !== undefined) { const i = +b.dataset.ptadd, t = String(prodFiltro[i] || "").trim(); if (!/^\d+\/\d+$/.test(t)) { toast("Digite a torre no formato 45/2"); return; } const it = state.prod[i]; if (!it.torres.includes(t)) it.torres.push(t); prodFiltro[i] = ""; }
+  else return;
+  const rolagem = [...document.querySelectorAll("#prodItens .torres-grade")].map(g => g.scrollTop);
+  renderProducao(); salvarRascunho();
+  document.querySelectorAll("#prodItens .torres-grade").forEach((g, k) => { if (rolagem[k]) g.scrollTop = rolagem[k]; });
+});
+/* texto da produção para o PDF e uma linha por torre para a planilha */
+function textoProducao(r) {
+  const l = r.semProducao ? ["SEM PRODUÇÃO NO DIA."] : (r.prod || []).filter(it => it.atv).map(it => `${it.circ || ""} · ${it.atv}${it.torres.length ? ": torres " + it.torres.join(", ") : ""}`);
+  if (r.producao) l.push("Obs.: " + r.producao);
+  return l.join("\n");
+}
+function linhasProducao(r) {
+  if (r.semProducao) return [{ atividade: "SEM PRODUÇÃO", circuito: "", trecho: "", torre: "", obs: r.producao || "" }];
+  return (r.prod || []).filter(it => it.atv).flatMap(it => (it.torres.length ? it.torres : [""]).map(t => ({ atividade: it.atv, circuito: it.circ || "", trecho: t ? trechoDaTorre(t, it.circ) : "", torre: t, obs: r.producao || "" })));
+}
+
 function mostrarAba(h) {
   $("viewPlan").hidden = true; if (location.hash === "#planejamento") history.replaceState(null, "", location.pathname + location.search);
   $("viewForm").hidden = h; $("viewHist").hidden = !h;
@@ -1064,7 +1173,7 @@ $("tabForm").addEventListener("click", () => mostrarAba(false));
 $("tabHist").addEventListener("click", () => { renderFila(); mostrarAba(true); });
 
 /* ---------- PDF ---------- */
-function recPdf(rec) { return Object.assign({}, rec, { opcoes: OPCOES[rec.atividade] || [] }); }
+function recPdf(rec) { return Object.assign({}, rec, { opcoes: OPCOES[rec.atividade] || [], producao: rec.prod || rec.semProducao ? textoProducao(rec) : rec.producao }); }
 function nomePdf(rec) { return `Parte diaria ${rec.data || ""} ${String(rec.responsavel || "").split(" ")[0]}.pdf`; }
 $("pdfBtn").addEventListener("click", () => {
   if (!validar(true)) return;
@@ -1121,11 +1230,38 @@ async function sincronizar() {
   if (n) baixarEfetivo(false); // pega a composição já atualizada pelo script
   return n;
 }
+function apontar(msg, el, foco) {
+  toast(msg);
+  if (el) {
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.add("falta-campo"); setTimeout(() => el.classList.remove("falta-campo"), 2600);
+    if (foco) setTimeout(() => { try { foco.focus({ preventScroll: true }); } catch (_) { } }, 350);
+  }
+  return false;
+}
 function validar(soPdf) {
   if (!soPdf && !entrou()) { toast("Antes, escolha o canteiro e informe a sua matrícula"); renderUsuario(); window.scrollTo(0, 0); return false; }
-  if (!state.data) { toast("Preencha a data"); $("data").focus(); return false; }
-  if (!state.responsavel.trim()) { toast("Escolha o encarregado"); return false; }
-  if (!soPdf && !state.atividade) { toast("Escolha a atividade"); $("atividade").focus(); return false; }
+  if (!state.data) return apontar("Preencha a data", $("data"), $("data"));
+  if (!state.responsavel.trim()) return apontar("Escolha o encarregado", $("responsavelSel").hidden ? $("responsavelTxt") : $("responsavelSel"));
+  if (soPdf) return true;
+  if (!state.atividade) return apontar("Escolha a atividade", $("atividade"), $("atividade"));
+  // equipe: todo mundo marcado; quem não está presente precisa de observação
+  if (!state.equipe.length) return apontar("A equipe está vazia: escolha o encarregado ou adicione as pessoas", $("equipe"));
+  const semMarca = state.equipe.findIndex(p => !p.status);
+  if (semMarca >= 0) { const n = state.equipe.filter(p => !p.status).length; return apontar(`Marque a presença de todos: falta${n > 1 ? "m" : ""} ${n} (${state.equipe[semMarca].nome})`, document.querySelector(`[data-pidx="${semMarca}"]`)); }
+  const semObs = state.equipe.findIndex(p => p.status !== "Presente" && !String(p.obs || "").trim());
+  if (semObs >= 0) { const p = state.equipe[semObs]; return apontar(`Escreva a observação de ${p.nome} (${p.status})`, document.querySelector(`[data-pidx="${semObs}"]`), document.querySelector(`[data-obs="${semObs}"]`)); }
+  // produção: atividade, circuito e torres
+  if (!state.semProducao) {
+    if (!(state.prod || []).length) return apontar("Lance a produção: atividade, circuito e torres (ou marque Sem produção hoje)", $("blocoProducao"));
+    for (let i = 0; i < state.prod.length; i++) {
+      const it = state.prod[i], box = document.querySelector(`[data-prod="${i}"]`);
+      if (!it.atv) return apontar(`Produção ${i + 1}: escolha a atividade executada`, box, box && box.querySelector("select"));
+      if (!it.circ) return apontar(`Produção ${i + 1}: escolha o circuito (C1 ou C2)`, box);
+      if (!it.torres.length && !PROD_SEM_TORRE.includes(it.atv)) return apontar(`Produção ${i + 1}: marque as torres executadas`, box);
+    }
+  }
+  if (!String(state.producao || "").trim()) return apontar("Escreva a observação da produção", $("producao").closest("label"), $("producao"));
   return true;
 }
 function idParte(s) { return (s.data || "sem-data") + "_" + (s.responsavelReg || norm(s.responsavel).replace(/[^A-Z0-9]/g, "").slice(0, 30)); }
@@ -1134,7 +1270,7 @@ $("saveBtn").addEventListener("click", async () => {
   const id = editingId || idParte(state);
   const ajustes = calcularAjustes(state, id);
   if (canteiro) state.canteiro = canteiro;
-  const rec = JSON.parse(JSON.stringify({ ...state, ajustes, preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
+  const rec = JSON.parse(JSON.stringify({ ...state, ajustes, producaoTexto: textoProducao(state), producaoLinhas: linhasProducao(state), preenchidoPor: usuario, aparelho, atualizadoEm: new Date().toISOString() }));
   const pend = (ler(K_AJ, []) || []).filter(p => p.parteId !== id);
   if (ajustes.length) pend.push({ parteId: id, ajustes, enviada: false });
   gravar(K_AJ, pend); recalcular();
@@ -1173,7 +1309,7 @@ $("filaList").addEventListener("click", e => {
   const b = e.target.closest("[data-fopen],[data-fdup]"); if (!b) return;
   const id = b.dataset.fopen || b.dataset.fdup, i = lerFila()[id]; if (!i) return;
   if (b.dataset.fdup) { state = blank(i.rec); editingId = null; toast("Nova parte diária com a mesma equipe e veículos"); }
-  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho", "ajustes"].forEach(k => delete state[k]); editingId = id; }
+  else { state = Object.assign(blank(), JSON.parse(JSON.stringify(i.rec))); ["atualizadoEm", "preenchidoPor", "aparelho", "ajustes", "producaoTexto", "producaoLinhas"].forEach(k => delete state[k]); editingId = id; }
   salvarRascunho(); renderForm(); mostrarAba(false);
 });
 
